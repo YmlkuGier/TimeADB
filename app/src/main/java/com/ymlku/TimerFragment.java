@@ -11,6 +11,10 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+
 public class TimerFragment extends Fragment {
     public TimerFragment() {
         super(R.layout.fragment_timer);
@@ -20,6 +24,20 @@ public class TimerFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         ViewCompat.setAccessibilityHeading(view.findViewById(R.id.route_name), true);
+        view.findViewById(R.id.add_timer_task).setOnClickListener(button -> {
+            if (getChildFragmentManager().findFragmentByTag(AddTimerTaskDialog.TAG) == null) {
+                new AddTimerTaskDialog().show(getChildFragmentManager(), AddTimerTaskDialog.TAG);
+            }
+        });
+        getChildFragmentManager().setFragmentResultListener(AddTimerTaskDialog.RESULT_KEY,
+                getViewLifecycleOwner(), (requestKey, result) -> {
+                    new TimerTaskStore(requireContext()).addTask(TimerTask.fromBundle(result));
+                    renderTasks(view);
+                });
+        renderTasks(view);
+    }
+
+    private void renderTasks(View view) {
 
         int[][] demoTasks = {
                 {R.string.task_network_title, R.string.task_network_subtitle,
@@ -42,11 +60,22 @@ public class TimerFragment extends Fragment {
                         R.string.command_type_root}
         };
 
-        TextView summary = view.findViewById(R.id.task_summary);
-        summary.setText(getString(R.string.timer_task_summary, demoTasks.length));
-
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
+        taskGrid.removeAllViews();
         LayoutInflater inflater = getLayoutInflater();
+        List<TimerTask> savedTasks = new TimerTaskStore(requireContext()).loadTasks();
+        for (TimerTask task : savedTasks) {
+            View card = inflater.inflate(R.layout.item_timer_task, taskGrid, false);
+            ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
+            ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
+            ((TextView) card.findViewById(R.id.task_date)).setText(task.executionTime.format(
+                    DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.getDefault())));
+            ((TextView) card.findViewById(R.id.task_time)).setText(task.executionTime.format(
+                    DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())));
+            ((TextView) card.findViewById(R.id.task_command_type))
+                    .setText(TimerCommandType.fromCommand(task.command).labelResId());
+            taskGrid.addView(card);
+        }
         for (int[] task : demoTasks) {
             View card = inflater.inflate(R.layout.item_timer_task, taskGrid, false);
             ((TextView) card.findViewById(R.id.task_title)).setText(task[0]);
@@ -56,5 +85,8 @@ public class TimerFragment extends Fragment {
             ((TextView) card.findViewById(R.id.task_command_type)).setText(task[4]);
             taskGrid.addView(card);
         }
+        TextView summary = view.findViewById(R.id.task_summary);
+        summary.setText(getString(R.string.timer_task_summary,
+                savedTasks.size() + demoTasks.length, demoTasks.length));
     }
 }

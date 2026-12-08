@@ -1,0 +1,80 @@
+package com.ymlku;
+
+import android.content.res.Configuration;
+import android.os.Bundle;
+import android.view.View;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.fragment.app.Fragment;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+
+public class MainActivity extends AppCompatActivity {
+    private static final String SELECTED_ROUTE = "selected_route";
+
+    private BottomNavigationView bottomNavigation;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        setContentView(R.layout.activity_main);
+
+        View mainLayout = findViewById(R.id.main_layout);
+        boolean lightTheme = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+        WindowCompat.getInsetsController(getWindow(), mainLayout)
+                .setAppearanceLightNavigationBars(lightTheme);
+        ViewCompat.setOnApplyWindowInsetsListener(mainLayout, (view, windowInsets) -> {
+            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(mainLayout);
+
+        bottomNavigation = findViewById(R.id.bottom_navigation);
+        bottomNavigation.setOnItemSelectedListener(item -> showRoute(item.getItemId()));
+
+        int selectedRoute = savedInstanceState == null
+                ? R.id.navigation_timer
+                : savedInstanceState.getInt(SELECTED_ROUTE, R.id.navigation_timer);
+        bottomNavigation.setSelectedItemId(selectedRoute);
+    }
+
+    private boolean showRoute(int routeId) {
+        Fragment destination;
+        String routeTag;
+        if (routeId == R.id.navigation_timer) {
+            destination = new TimerFragment();
+            routeTag = "timer";
+        } else if (routeId == R.id.navigation_countdown) {
+            destination = new CountdownFragment();
+            routeTag = "countdown";
+        } else if (routeId == R.id.navigation_settings) {
+            destination = new SettingsFragment();
+            routeTag = "settings";
+        } else {
+            return false;
+        }
+
+        Fragment current = getSupportFragmentManager().findFragmentById(R.id.page_container);
+        if (current == null || !routeTag.equals(current.getTag())) {
+            getSupportFragmentManager().beginTransaction()
+                    .setReorderingAllowed(true)
+                    .replace(R.id.page_container, destination, routeTag)
+                    .commit();
+        }
+        return true;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putInt(SELECTED_ROUTE, bottomNavigation.getSelectedItemId());
+        super.onSaveInstanceState(outState);
+    }
+}

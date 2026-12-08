@@ -27,6 +27,12 @@ import org.junit.runner.RunWith;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 @RunWith(AndroidJUnit4.class)
 public class AddTimerTaskTest {
@@ -150,6 +156,171 @@ public class AddTimerTaskTest {
                 assertEquals("", tasks.get(0).notes);
             });
         }
+    }
+
+    @Test
+    public void editingTaskUpdatesOriginalAndPreservesDraftAfterRecreation() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimerTaskStore store = new TimerTaskStore(context);
+        LocalDateTime executionTime = LocalDateTime.now().plusDays(2).withSecond(0).withNano(0);
+        TimerTask neighbor = new TimerTask("相同标题", "另一个任务", "", executionTime,
+                "adb devices");
+        TimerTask original = new TimerTask("相同标题", "原副标题", "原备注", executionTime,
+                "adb shell echo original");
+        store.addTask(neighbor);
+        store.addTask(original);
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                assertEquals(context.getString(R.string.save_task),
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+                assertEquals(original.title, readInput(dialog, R.id.task_title_input));
+                assertEquals(original.subtitle, readInput(dialog, R.id.task_subtitle_input));
+                assertEquals(original.notes, readInput(dialog, R.id.task_notes_input));
+                assertEquals(original.command, readInput(dialog, R.id.task_command_input));
+                assertEquals(executionTime.format(DateTimeFormatter.ofPattern("yyyy/MM/dd",
+                        Locale.getDefault())), readInput(dialog, R.id.task_date_input));
+                assertEquals(executionTime.format(DateTimeFormatter.ofPattern("HH:mm",
+                        Locale.getDefault())), readInput(dialog, R.id.task_time_input));
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("已修改任务");
+                ((TextView) dialog.findViewById(R.id.task_subtitle_input)).setText("");
+                ((TextView) dialog.findViewById(R.id.task_notes_input)).setText("修改后的备注");
+                ((TextView) dialog.findViewById(R.id.task_command_input)).setText("su -c id");
+            });
+
+            scenario.recreate();
+
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                assertEquals("已修改任务", readInput(dialog, R.id.task_title_input));
+                assertEquals("", readInput(dialog, R.id.task_subtitle_input));
+                assertEquals("修改后的备注", readInput(dialog, R.id.task_notes_input));
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                List<TimerTask> tasks = store.loadTasks();
+                assertEquals(2, tasks.size());
+                assertEquals(original.id, tasks.get(0).id);
+                assertEquals("已修改任务", tasks.get(0).title);
+                assertEquals("", tasks.get(0).subtitle);
+                assertEquals("修改后的备注", tasks.get(0).notes);
+                assertEquals("su -c id", tasks.get(0).command);
+                assertEquals(executionTime, tasks.get(0).executionTime);
+                assertEquals(neighbor.id, tasks.get(1).id);
+                assertEquals(neighbor.command, tasks.get(1).command);
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(8, grid.getChildCount());
+                assertEquals(activity.getString(R.string.command_type_root),
+                        ((TextView) grid.getChildAt(0).findViewById(R.id.task_command_type))
+                                .getText().toString());
+                Fragment timer = activity.getSupportFragmentManager()
+                        .findFragmentById(R.id.page_container);
+                assertNull(timer.getChildFragmentManager()
+                        .findFragmentByTag(AddTimerTaskDialog.TAG));
+            });
+        }
+    }
+
+    @Test
+    public void invalidEditAndCancelLeaveTaskUnchanged() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimerTaskStore store = new TimerTaskStore(context);
+        TimerTask original = new TimerTask("原任务", "", "", LocalDateTime.now().plusDays(1),
+                "adb devices");
+        store.addTask(original);
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("   ");
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertTrue(dialog.isShowing());
+                assertNotNull(((TextInputLayout) dialog.findViewById(R.id.task_title_layout))
+                        .getError());
+                assertEquals(original.title, store.loadTasks().get(0).title);
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals(1, store.loadTasks().size());
+            assertEquals(original.id, store.loadTasks().get(0).id);
+            assertEquals(original.title, store.loadTasks().get(0).title);
+        }
+    }
+
+    @Test
+    public void editingExampleUpdatesItsCardWithoutDuplicatingIt() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                assertFalse(readInput(dialog, R.id.task_command_input).isEmpty());
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("修改示例");
+                ((TextView) dialog.findViewById(R.id.task_command_input)).setText("adb devices");
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(6, grid.getChildCount());
+                assertEquals("修改示例", ((TextView) grid.getChildAt(0)
+                        .findViewById(R.id.task_title)).getText().toString());
+                assertEquals(activity.getString(R.string.command_type_adb),
+                        ((TextView) grid.getChildAt(0).findViewById(R.id.task_command_type))
+                                .getText().toString());
+            });
+            openCard(scenario, 0);
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                assertEquals("修改示例", readInput(dialog, R.id.task_title_input));
+                assertEquals("adb devices", readInput(dialog, R.id.task_command_input));
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+            });
+        }
+    }
+
+    @Test
+    public void tasksSavedWithoutIdsReceiveStableIdsAndRemainEditable() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimerTask original = new TimerTask("旧任务", "", "旧备注", LocalDateTime.now().plusDays(1),
+                "adb devices");
+        JSONObject legacyTask = original.toJson();
+        legacyTask.remove("id");
+        assertTrue(context.getSharedPreferences(TimerTaskStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
+                .edit().putString("tasks", new JSONArray().put(legacyTask).toString()).commit());
+        TimerTaskStore store = new TimerTaskStore(context);
+        TimerTask migrated = store.loadTasks().get(0);
+        assertEquals(migrated.id, store.loadTasks().get(0).id);
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("已修改旧任务");
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals(1, store.loadTasks().size());
+            assertEquals(migrated.id, store.loadTasks().get(0).id);
+            assertEquals("已修改旧任务", store.loadTasks().get(0).title);
+            assertEquals(original.notes, store.loadTasks().get(0).notes);
+        }
+    }
+
+    private String readInput(AlertDialog dialog, int inputId) {
+        return ((TextView) dialog.findViewById(inputId)).getText().toString();
+    }
+
+    private void openCard(ActivityScenario<MainActivity> scenario, int cardIndex) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(activity -> {
+            GridLayout grid = activity.findViewById(R.id.task_grid);
+            assertTrue(grid.getChildAt(cardIndex).performClick());
+        });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
     private void openForm(ActivityScenario<MainActivity> scenario) {

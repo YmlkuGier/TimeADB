@@ -29,12 +29,17 @@ final class TimerTaskStore {
             return tasks;
         }
 
+        boolean needsMigration = false;
         for (int taskIndex = 0; taskIndex < savedTasks.length(); taskIndex++) {
             try {
                 tasks.add(TimerTask.fromJson(savedTasks.getJSONObject(taskIndex)));
+                needsMigration |= !savedTasks.getJSONObject(taskIndex).has("id");
             } catch (JSONException | DateTimeParseException exception) {
                 continue;
             }
+        }
+        if (needsMigration) {
+            writeTasks(tasks);
         }
         return tasks;
     }
@@ -42,6 +47,23 @@ final class TimerTaskStore {
     void addTask(TimerTask task) {
         List<TimerTask> tasks = loadTasks();
         tasks.add(0, task);
+        writeTasks(tasks);
+    }
+
+    void updateTask(TimerTask task) {
+        List<TimerTask> tasks = loadTasks();
+        for (int taskIndex = 0; taskIndex < tasks.size(); taskIndex++) {
+            if (tasks.get(taskIndex).id.equals(task.id)) {
+                tasks.set(taskIndex, task);
+                writeTasks(tasks);
+                return;
+            }
+        }
+        tasks.add(task);
+        writeTasks(tasks);
+    }
+
+    private void writeTasks(List<TimerTask> tasks) {
         JSONArray savedTasks = new JSONArray();
         for (TimerTask savedTask : tasks) {
             try {

@@ -6,6 +6,8 @@
     android:layout_columnWeight="1"
     android:layout_gravity="fill_horizontal"
     android:layout_margin="6dp"
+    android:clickable="true"
+    android:focusable="true"
     app:cardBackgroundColor="?attr/colorSurfaceVariant"
     app:cardCornerRadius="24dp"
     app:cardElevation="0dp"

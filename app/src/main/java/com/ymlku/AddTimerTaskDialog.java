@@ -29,18 +29,34 @@ import java.util.Locale;
 public class AddTimerTaskDialog extends DialogFragment {
     static final String TAG = "add_timer_task";
     static final String RESULT_KEY = "timer_task_added";
+    static final String UPDATE_RESULT_KEY = "timer_task_updated";
     static final String DATE_PICKER_TAG = "timer_task_date_picker";
     static final String TIME_PICKER_TAG = "timer_task_time_picker";
     private static final String SELECTED_DATE = "selected_date";
     private static final String SELECTED_TIME = "selected_time";
+    private static final String EDIT_TASK = "edit_task";
 
     private View formView;
     private LocalDate selectedDate;
     private LocalTime selectedTime;
+    private TimerTask editingTask;
+
+    static AddTimerTaskDialog forTask(TimerTask task) {
+        AddTimerTaskDialog dialog = new AddTimerTaskDialog();
+        Bundle arguments = new Bundle();
+        arguments.putBundle(EDIT_TASK, task.toBundle());
+        dialog.setArguments(arguments);
+        return dialog;
+    }
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (getArguments() != null && getArguments().containsKey(EDIT_TASK)) {
+            editingTask = TimerTask.fromBundle(getArguments().getBundle(EDIT_TASK));
+            selectedDate = editingTask.executionTime.toLocalDate();
+            selectedTime = editingTask.executionTime.toLocalTime();
+        }
         if (savedInstanceState != null) {
             String date = savedInstanceState.getString(SELECTED_DATE);
             String time = savedInstanceState.getString(SELECTED_TIME);
@@ -54,6 +70,12 @@ public class AddTimerTaskDialog extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         formView = LayoutInflater.from(requireContext())
                 .inflate(R.layout.dialog_add_timer_task, null);
+        if (editingTask != null) {
+            ((TextView) formView.findViewById(R.id.task_title_input)).setText(editingTask.title);
+            ((TextView) formView.findViewById(R.id.task_subtitle_input)).setText(editingTask.subtitle);
+            ((TextView) formView.findViewById(R.id.task_notes_input)).setText(editingTask.notes);
+            ((TextView) formView.findViewById(R.id.task_command_input)).setText(editingTask.command);
+        }
         formView.findViewById(R.id.task_date_input).setOnClickListener(view -> showDatePicker());
         formView.findViewById(R.id.task_time_input).setOnClickListener(view -> showTimePicker());
         ((TextInputLayout) formView.findViewById(R.id.task_date_layout))
@@ -63,10 +85,10 @@ public class AddTimerTaskDialog extends DialogFragment {
         updateDateAndTime();
 
         return new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.add_timer_task)
+                .setTitle(editingTask == null ? R.string.add_timer_task : R.string.edit_timer_task)
                 .setView(formView)
                 .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.add_task, null)
+                .setPositiveButton(editingTask == null ? R.string.add_task : R.string.save_task, null)
                 .create();
     }
 
@@ -174,7 +196,9 @@ public class AddTimerTaskDialog extends DialogFragment {
             valid = false;
         }
         if (selectedDate != null && selectedTime != null
-                && !LocalDateTime.of(selectedDate, selectedTime).isAfter(LocalDateTime.now())) {
+                && !LocalDateTime.of(selectedDate, selectedTime).isAfter(LocalDateTime.now())
+                && (editingTask == null || !LocalDateTime.of(selectedDate, selectedTime)
+                        .equals(editingTask.executionTime))) {
             setError(R.id.task_time_layout, getString(R.string.task_time_must_be_future));
             valid = false;
         }
@@ -182,10 +206,14 @@ public class AddTimerTaskDialog extends DialogFragment {
             return;
         }
 
-        TimerTask task = new TimerTask(title, readText(R.id.task_subtitle_input).trim(),
-                readText(R.id.task_notes_input).trim(),
-                LocalDateTime.of(selectedDate, selectedTime), command);
-        getParentFragmentManager().setFragmentResult(RESULT_KEY, task.toBundle());
+        String subtitle = readText(R.id.task_subtitle_input).trim();
+        String notes = readText(R.id.task_notes_input).trim();
+        LocalDateTime executionTime = LocalDateTime.of(selectedDate, selectedTime);
+        TimerTask task = editingTask == null
+                ? new TimerTask(title, subtitle, notes, executionTime, command)
+                : new TimerTask(editingTask.id, title, subtitle, notes, executionTime, command);
+        getParentFragmentManager().setFragmentResult(
+                editingTask == null ? RESULT_KEY : UPDATE_RESULT_KEY, task.toBundle());
         dismiss();
     }
 

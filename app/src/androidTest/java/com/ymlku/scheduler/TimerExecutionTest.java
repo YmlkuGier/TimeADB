@@ -2,6 +2,7 @@ package com.ymlku.scheduler;
 
 import com.ymlku.data.local.TaskExecutionStore;
 import com.ymlku.data.local.TimerTaskStore;
+import com.ymlku.R;
 import com.ymlku.data.model.TimerTask;
 import com.ymlku.receiver.TimerAlarmReceiver;
 import com.ymlku.service.TimerShellService;
@@ -19,6 +20,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.util.Log;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -53,17 +55,19 @@ public class TimerExecutionTest {
 
     @Test
     public void duplicateDeliveriesAreClaimedOnceAndCompletedTasksAreNotRescheduled() {
-        TimerTask task = futureTask("adb shell echo hello");
-        tasks.addTask(task);
-        assertTrue(executions.set(task, TaskExecutionStore.WAITING, ""));
-        assertTrue(executions.claim(task));
-        assertFalse(executions.claim(task));
-        assertTrue(executions.finish(task, TaskExecutionStore.SUCCESS, "hello"));
-        scheduler.restore(false);
-        assertEquals(TaskExecutionStore.SUCCESS, executions.status(task));
-        assertEquals("hello", executions.output(task));
-        assertFalse(executions.claim(task));
-        assertFalse(hasOperation(task));
+        for (String command : new String[]{"adb shell echo hello", "su -c 'echo hello'"}) {
+            TimerTask task = futureTask(command);
+            tasks.addTask(task);
+            assertTrue(executions.set(task, TaskExecutionStore.WAITING, ""));
+            assertTrue(executions.claim(task));
+            assertFalse(executions.claim(task));
+            assertTrue(executions.finish(task, TaskExecutionStore.SUCCESS, "hello"));
+            scheduler.restore(false);
+            assertEquals(TaskExecutionStore.SUCCESS, executions.status(task));
+            assertEquals("hello", executions.output(task));
+            assertFalse(executions.claim(task));
+            assertFalse(hasOperation(task));
+        }
     }
 
     @Test
@@ -73,7 +77,7 @@ public class TimerExecutionTest {
         executions.set(original, TaskExecutionStore.WAITING, "");
         assertTrue(executions.claim(original));
         TimerTask edited = new TimerTask(original.id, "已修改", "", "",
-                original.executionTime.plusMinutes(1), "adb shell echo edited");
+                original.executionTime.plusMinutes(1), "su -c 'echo edited'");
         tasks.updateTask(edited);
         String status = executions.status(edited);
         assertFalse(hasOperation(original));
@@ -95,6 +99,34 @@ public class TimerExecutionTest {
         assertFalse(hasOperation(example));
         assertEquals("", executions.status(unsupported));
         assertEquals("", executions.status(example));
+        TimerTask rootExample = new TimerTask("demo_1", "示例", "", "",
+                unsupported.executionTime, "su -c id");
+        tasks.updateTask(rootExample);
+        assertFalse(TimerTaskScheduler.supports(rootExample));
+        assertFalse(hasOperation(rootExample));
+        assertEquals("", executions.status(rootExample));
+        TimerTask interactiveRoot = futureTask("su");
+        tasks.addTask(interactiveRoot);
+        assertFalse(hasOperation(interactiveRoot));
+        assertEquals(R.string.execution_unsupported, executions.label(interactiveRoot));
+    }
+
+    @Test
+    public void rootTasksAreScheduledAndRestoredWithTheSamePermissionChecks() {
+        TimerTask task = futureTask("su -c 'echo root-task'");
+        tasks.addTask(task);
+        assertTrue(TimerTaskScheduler.supports(task));
+        if (scheduler.hasExactAlarmPermission()) {
+            assertEquals(TaskExecutionStore.WAITING, executions.status(task));
+            assertEquals(R.string.execution_waiting, executions.label(task));
+            assertTrue(hasOperation(task));
+            scheduler.cancel(task);
+            scheduler.restore(false);
+            assertTrue(hasOperation(task));
+        } else {
+            assertEquals(TaskExecutionStore.NEED_PERMISSION, executions.status(task));
+            assertFalse(hasOperation(task));
+        }
     }
 
     @Test
@@ -162,6 +194,32 @@ public class TimerExecutionTest {
             } else {
                 assertEquals(executions.output(task), TaskExecutionStore.FAILED, executions.status(task));
                 assertTrue(executions.output(task).contains("Shizuku"));
+            }
+        }
+    }
+
+    @Test
+    public void rootAlarmTriggersForegroundServiceAndRecordsResultWithoutShizuku() {
+        assumeTrue("需要精确定时权限", scheduler.hasExactAlarmPermission());
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            TimerTask task = new TimerTask("Root 触发测试", "", "", LocalDateTime.now().plusSeconds(2),
+                    "su -c 'printf timeadb-root-alarm-test; /system/bin/id -u'");
+            tasks.addTask(task);
+            assertEquals(TaskExecutionStore.WAITING, executions.status(task));
+            long deadline = SystemClock.elapsedRealtime() + 40000;
+            while (SystemClock.elapsedRealtime() < deadline
+                    && !TaskExecutionStore.SUCCESS.equals(executions.status(task))
+                    && !TaskExecutionStore.FAILED.equals(executions.status(task))) {
+                SystemClock.sleep(100);
+            }
+            String output = executions.output(task);
+            Log.i("TimeADBTest", "Root 定时结果：" + executions.status(task) + "，输出：" + output);
+            if (TaskExecutionStore.SUCCESS.equals(executions.status(task))) {
+                assertTrue(output, output.contains("退出码：0\ntimeadb-root-alarm-test0"));
+            } else {
+                assertEquals(output, TaskExecutionStore.FAILED, executions.status(task));
+                assertTrue(output, output.contains("ROOT SHELL"));
+                assertFalse(output, output.contains("Shizuku"));
             }
         }
     }

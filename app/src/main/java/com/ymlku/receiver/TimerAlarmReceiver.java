@@ -5,7 +5,6 @@ import com.ymlku.data.local.TimerTaskStore;
 import com.ymlku.data.model.TimerTask;
 import com.ymlku.scheduler.TimerTaskScheduler;
 import com.ymlku.service.TimerExecutionService;
-import com.ymlku.shell.AdbShellCommand;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -24,7 +23,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         }
         for (TimerTask task : new TimerTaskStore(context).loadTasks()) {
             if (task.id.equals(taskId) && TaskExecutionStore.revision(task).equals(revision)
-                    && AdbShellCommand.supports(task)
+                    && TimerTaskScheduler.supports(task)
                     && TimerTaskScheduler.triggerAt(task) <= System.currentTimeMillis()) {
                 TaskExecutionStore executions = new TaskExecutionStore(context);
                 if (!TaskExecutionStore.WAITING.equals(executions.status(task))) {

@@ -4,7 +4,7 @@ import com.ymlku.data.local.TaskExecutionStore;
 import com.ymlku.data.local.TimerTaskStore;
 import com.ymlku.data.model.TimerTask;
 import com.ymlku.receiver.TimerAlarmReceiver;
-import com.ymlku.shell.AdbShellCommand;
+import com.ymlku.shell.TimerCommandType;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -38,6 +38,10 @@ public final class TimerTaskScheduler {
         return task.executionTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
+    public static boolean supports(TimerTask task) {
+        return !task.id.startsWith("demo_") && TimerCommandType.supportsExecution(task.command);
+    }
+
     public void schedule(TimerTask task) {
         schedule(task, false);
     }
@@ -47,7 +51,7 @@ public final class TimerTaskScheduler {
             if (!executions.isCurrent(task)) {
                 return;
             }
-            if (!AdbShellCommand.supports(task)) {
+            if (!supports(task)) {
                 cancel(task);
                 return;
             }

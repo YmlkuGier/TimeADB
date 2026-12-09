@@ -2,6 +2,7 @@ package com.ymlku.ui.settings;
 
 import com.ymlku.R;
 import com.ymlku.scheduler.TimerTaskScheduler;
+import com.ymlku.shell.RootShellClient;
 import com.ymlku.shell.ShizukuShellClient;
 
 import android.Manifest;
@@ -20,10 +21,16 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import rikka.shizuku.Shizuku;
 
 public class SettingsFragment extends Fragment {
     private static final int SHIZUKU_PERMISSION = 1;
+    private static final String ROOT_STATUS = "root_status";
+    private ExecutorService rootWorker;
+    private String rootStatus;
     private final ActivityResultLauncher<String> notificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(),
                     granted -> refreshStatus());
@@ -39,6 +46,29 @@ public class SettingsFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (savedInstanceState != null) {
+            rootStatus = savedInstanceState.getString(ROOT_STATUS);
+        }
+        rootWorker = Executors.newSingleThreadExecutor();
+        ((TextView) view.findViewById(R.id.root_status)).setText(rootStatus == null
+                ? getString(R.string.root_not_checked) : rootStatus);
+        view.findViewById(R.id.authorize_root).setOnClickListener(button -> {
+            button.setEnabled(false);
+            ((TextView) view.findViewById(R.id.root_status)).setText(R.string.root_checking);
+            rootWorker.execute(() -> {
+                Bundle result = new RootShellClient().execute("su -c id -u");
+                view.post(() -> {
+                    if (getView() != view) {
+                        return;
+                    }
+                    rootStatus = result.getInt("exit_code", -1) == 0
+                            ? getString(R.string.root_authorized)
+                            : getString(R.string.root_permission_failed, result.getString("output", ""));
+                    ((TextView) view.findViewById(R.id.root_status)).setText(rootStatus);
+                    button.setEnabled(true);
+                });
+            });
+        });
         view.findViewById(R.id.authorize_shizuku).setOnClickListener(button -> {
             try {
                 if (!Shizuku.pingBinder()) {
@@ -109,7 +139,14 @@ public class SettingsFragment extends Fragment {
     }
 
     @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(ROOT_STATUS, rootStatus);
+    }
+
+    @Override
     public void onDestroyView() {
+        rootWorker.shutdownNow();
         Shizuku.removeBinderReceivedListener(binderReceived);
         Shizuku.removeBinderDeadListener(binderDead);
         Shizuku.removeRequestPermissionResultListener(permissionResult);

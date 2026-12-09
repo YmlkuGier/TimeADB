@@ -1,7 +1,5 @@
 package com.ymlku.shell;
 
-import com.ymlku.data.model.TimerTask;
-
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -33,14 +31,5 @@ public final class AdbShellCommand {
             }
         }
         return shell;
-    }
-
-    public static boolean supports(TimerTask task) {
-        try {
-            extract(task.command);
-            return !task.id.startsWith("demo_");
-        } catch (IllegalArgumentException exception) {
-            return false;
-        }
     }
 }

@@ -35,4 +35,21 @@ public enum TimerCommandType {
                 return R.string.command_type_custom;
         }
     }
+
+    public static boolean supportsExecution(String command) {
+        try {
+            switch (fromCommand(command)) {
+                case ADB:
+                    AdbShellCommand.extract(command);
+                    return true;
+                case ROOT_SHELL:
+                    RootShellCommand.extract(command);
+                    return true;
+                default:
+                    return false;
+            }
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
 }

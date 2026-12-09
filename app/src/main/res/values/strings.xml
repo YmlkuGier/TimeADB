@@ -15,11 +15,11 @@
     <string name="task_execution_date">执行日期</string>
     <string name="task_execution_time">执行时间</string>
     <string name="task_command_label">执行的命令</string>
-    <string name="task_command_helper">定时执行支持单行 adb shell 命令，例如 adb shell input keyevent 26；其他命令仅保存</string>
+    <string name="task_command_helper">支持单行 adb shell &lt;命令&gt; 或 su -c &lt;命令&gt;，例如 su -c id；Root 命令请先在设置页授权</string>
     <string name="execution_channel">定时命令执行</string>
     <string name="execution_result">%1$s\n%2$s</string>
     <string name="execution_notification_title">正在执行定时任务</string>
-    <string name="execution_notification_text">正在通过 Shizuku 执行设备命令</string>
+    <string name="execution_notification_text">正在执行设备命令</string>
     <string name="execution_waiting">等待执行</string>
     <string name="execution_need_permission">等待精确定时授权</string>
     <string name="execution_running">执行中</string>
@@ -37,6 +37,12 @@
     <string name="shizuku_start_first">请先安装并启动 Shizuku，再返回此页授权</string>
     <string name="shizuku_update">请升级 Shizuku 至支持 API v11 或以上的版本</string>
     <string name="shizuku_permission_denied">请在 Shizuku 的已授权应用管理中允许 TimeADB</string>
+    <string name="root_section">ROOT SHELL 权限</string>
+    <string name="root_not_checked">尚未检测。设备需已 Root，请先点击授权，并在 Root 管理器中持续允许 TimeADB</string>
+    <string name="root_checking">正在请求 Root 权限，请留意 Root 管理器的授权提示（最多等待 30 秒）</string>
+    <string name="root_authorized">上次检测：已获得 Root 权限。请在 Root 管理器中保持授权，以便后台执行</string>
+    <string name="root_permission_failed">未获得 Root 权限。请确认设备已 Root，并允许 TimeADB。\n%1$s</string>
+    <string name="authorize_root">授权并检测 Root</string>
     <string name="exact_alarm_section">精确定时权限</string>
     <string name="exact_alarm_authorized">已允许精确定时</string>
     <string name="exact_alarm_needs_permission">请允许闹钟和提醒，任务才能按时触发</string>
@@ -45,7 +51,7 @@
     <string name="notifications_authorized">执行通知：已允许</string>
     <string name="notifications_optional">可选：允许通知以查看后台执行提示</string>
     <string name="authorize_notifications">允许执行通知</string>
-    <string name="execution_help">使用方法：启动 Shizuku 并授权，允许精确定时，然后添加未来时间的 adb shell 命令。\n\n命令在本机以 Shizuku 权限执行，仅支持单行 adb shell &lt;命令&gt;。不支持 adb install、push、设备选择参数或 ROOT SHELL。\n\n每个任务只执行一次，最长执行 30 秒。修改命令或执行时间后可重新调度。重启后恢复未来任务，已错过的任务不会补执行；Shizuku 需重新启动。系统强行停止应用后需重新打开。示例任务不自动执行。</string>
+    <string name="execution_help">使用方法：允许精确定时，然后添加未来时间的命令。\n\nADB：支持单行 adb shell &lt;命令&gt;，需启动 Shizuku 并授权。\n\nROOT SHELL：支持单行 su -c &lt;命令&gt;，例如 su -c id。整个命令可用一组引号包裹，内部可使用管道、重定向等 shell 语法。设备需已 Root，请先点击上方按钮并在 Root 管理器中持续允许 TimeADB；Root 执行独立于 Shizuku。不支持交互式 su、其他 su 参数、电脑端 ADB 或多行命令。\n\n每个任务只执行一次，最长执行 30 秒（包含等待 Root 授权）。未授权、拒绝授权或超时会记录失败，不自动重试。修改命令或执行时间后可重新调度。重启后恢复未来任务，已错过的任务不会补执行；使用 ADB 时需重新启动 Shizuku。系统强行停止应用后需重新打开。示例任务不自动执行。</string>
     <string name="task_title_required">请输入任务标题</string>
     <string name="task_date_required">请选择执行日期</string>
     <string name="task_time_required">请选择执行时间</string>

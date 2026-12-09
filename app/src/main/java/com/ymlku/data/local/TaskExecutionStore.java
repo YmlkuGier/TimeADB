@@ -2,7 +2,7 @@ package com.ymlku.data.local;
 
 import com.ymlku.R;
 import com.ymlku.data.model.TimerTask;
-import com.ymlku.shell.AdbShellCommand;
+import com.ymlku.scheduler.TimerTaskScheduler;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -114,7 +114,7 @@ public final class TaskExecutionStore {
         if (task.id.startsWith("demo_")) {
             return R.string.execution_example;
         }
-        if (!AdbShellCommand.supports(task)) {
+        if (!TimerTaskScheduler.supports(task)) {
             return R.string.execution_unsupported;
         }
         switch (status(task)) {

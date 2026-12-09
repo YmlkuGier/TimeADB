@@ -1,15 +1,9 @@
 package com.ymlku.shell;
 
-import com.ymlku.data.model.TimerTask;
-
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
-
-import java.time.LocalDateTime;
 
 public class AdbShellCommandTest {
     @Test
@@ -33,13 +27,5 @@ public class AdbShellCommandTest {
             assertThrows(String.valueOf(command), IllegalArgumentException.class,
                     () -> AdbShellCommand.extract(command));
         }
-    }
-
-    @Test
-    public void examplesNeverExecuteEvenAfterEditing() {
-        LocalDateTime time = LocalDateTime.now().plusDays(1);
-        assertFalse(AdbShellCommand.supports(
-                new TimerTask("demo_0", "示例", "", "", time, "adb shell id")));
-        assertTrue(AdbShellCommand.supports(new TimerTask("任务", "", "", time, "adb shell id")));
     }
 }

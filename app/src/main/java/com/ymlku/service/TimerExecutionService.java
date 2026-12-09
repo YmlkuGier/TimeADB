@@ -5,8 +5,9 @@ import com.ymlku.data.local.TaskExecutionStore;
 import com.ymlku.data.local.TimerTaskStore;
 import com.ymlku.data.model.TimerTask;
 import com.ymlku.scheduler.TimerTaskScheduler;
-import com.ymlku.shell.AdbShellCommand;
+import com.ymlku.shell.RootShellClient;
 import com.ymlku.shell.ShizukuShellClient;
+import com.ymlku.shell.TimerCommandType;
 import com.ymlku.ui.main.MainActivity;
 
 import android.app.Notification;
@@ -82,7 +83,7 @@ public class TimerExecutionService extends Service {
         String revision = intent.getStringExtra(TimerTaskScheduler.EXTRA_REVISION);
         for (TimerTask task : new TimerTaskStore(this).loadTasks()) {
             if (!task.id.equals(taskId) || !TaskExecutionStore.revision(task).equals(revision)
-                    || !AdbShellCommand.supports(task)
+                    || !TimerTaskScheduler.supports(task)
                     || TimerTaskScheduler.triggerAt(task) > System.currentTimeMillis()) {
                 continue;
             }
@@ -91,7 +92,9 @@ public class TimerExecutionService extends Service {
                 return;
             }
             try {
-                Bundle result = new ShizukuShellClient().execute(this, task.command);
+                Bundle result = TimerCommandType.fromCommand(task.command) == TimerCommandType.ROOT_SHELL
+                        ? new RootShellClient().execute(task.command)
+                        : new ShizukuShellClient().execute(this, task.command);
                 int exitCode = result.getInt("exit_code", -1);
                 executions.finish(task, exitCode == 0
                                 ? TaskExecutionStore.SUCCESS : TaskExecutionStore.FAILED,

@@ -14,6 +14,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
 import android.widget.GridLayout;
 import android.widget.TextView;
 
@@ -320,6 +323,183 @@ public class AddTimerTaskTest {
             assertEquals(migrated.id, store.loadTasks().get(0).id);
             assertEquals("已修改旧任务", store.loadTasks().get(0).title);
             assertEquals(original.notes, store.loadTasks().get(0).notes);
+        }
+    }
+
+    @Test
+    public void longPressShowsDeleteButtonAndDeletingTaskRemovesItAndExecutionRecord() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimerTask task = new TimerTask("待删除任务", "", "", LocalDateTime.now().plusDays(1),
+                "adb shell echo delete-me");
+        TimerTaskStore store = new TimerTaskStore(context);
+        store.addTask(task);
+        TaskExecutionStore executions = new TaskExecutionStore(context);
+        assertTrue(executions.set(task, TaskExecutionStore.WAITING, "旧执行记录"));
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(7, grid.getChildCount());
+                assertEquals(View.GONE, grid.getChildAt(0)
+                        .findViewById(R.id.delete_timer_task).getVisibility());
+                assertTrue(grid.getChildAt(0).performLongClick());
+                assertEquals(View.VISIBLE, grid.getChildAt(0)
+                        .findViewById(R.id.delete_timer_task).getVisibility());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertTrue(grid.getChildAt(0).performClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertTrue(store.loadTasks().isEmpty());
+            assertEquals("", executions.status(task));
+            assertEquals("", executions.output(task));
+            assertFalse(executions.claim(task));
+            scenario.recreate();
+            scenario.onActivity(activity -> assertEquals(6,
+                    ((GridLayout) activity.findViewById(R.id.task_grid)).getChildCount()));
+        }
+    }
+
+    @Test
+    public void longPressCanDeleteExampleAndItStaysDeletedAfterRecreation() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(6, grid.getChildCount());
+                assertTrue(grid.getChildAt(0).performLongClick());
+                assertEquals(View.VISIBLE, grid.getChildAt(0)
+                        .findViewById(R.id.delete_timer_task).getVisibility());
+                assertTrue(grid.getChildAt(0).performClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(5, grid.getChildCount());
+                assertTrue(new TimerTaskStore(activity).loadDeletedExampleIds().contains("demo_0"));
+                assertEquals(activity.getString(R.string.timer_task_summary, 5, 5),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
+            });
+        }
+    }
+
+    @Test
+    public void deleteStyleKeepsCardSizeAndOutsideTapRestoresContent() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            int[] originalSize = new int[2];
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View card = grid.getChildAt(0);
+                originalSize[0] = card.getWidth();
+                originalSize[1] = card.getHeight();
+                assertTrue(originalSize[0] > 0);
+                assertTrue(originalSize[1] > 0);
+                assertTrue(card.performLongClick());
+                assertEquals(card, grid.getChildAt(0));
+                assertEquals(View.INVISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertEquals(View.VISIBLE, card.findViewById(R.id.delete_timer_task).getVisibility());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View card = grid.getChildAt(0);
+                assertEquals(originalSize[0], card.getWidth());
+                assertEquals(originalSize[1], card.getHeight());
+                assertEquals(card.getWidth(), card.findViewById(R.id.delete_timer_task).getWidth());
+                assertEquals(card.getHeight(), card.findViewById(R.id.delete_timer_task).getHeight());
+                tapView(activity, activity.findViewById(R.id.route_name));
+                assertEquals(View.VISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertEquals(View.GONE, card.findViewById(R.id.delete_timer_task).getVisibility());
+                assertEquals(6, grid.getChildCount());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertEquals(originalSize[0], card.getWidth());
+                assertEquals(originalSize[1], card.getHeight());
+                assertEquals(activity.getString(R.string.task_network_title),
+                        ((TextView) card.findViewById(R.id.task_title)).getText().toString());
+            });
+        }
+    }
+
+    @Test
+    public void tappingAnotherCardOnlyDismissesDeleteModeAndSelectedCardTapDeletes() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertTrue(grid.getChildAt(0).performLongClick());
+                tapView(activity, grid.getChildAt(1));
+                assertEquals(View.VISIBLE, grid.getChildAt(0)
+                        .findViewById(R.id.task_content).getVisibility());
+                assertEquals(6, grid.getChildCount());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                Fragment timer = activity.getSupportFragmentManager()
+                        .findFragmentById(R.id.page_container);
+                timer.getChildFragmentManager().executePendingTransactions();
+                assertNull(timer.getChildFragmentManager().findFragmentByTag(AddTimerTaskDialog.TAG));
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertTrue(grid.getChildAt(0).performLongClick());
+                tapView(activity, grid.getChildAt(0));
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(5, grid.getChildCount());
+                assertTrue(new TimerTaskStore(activity).loadDeletedExampleIds().contains("demo_0"));
+            });
+        }
+    }
+
+    @Test
+    public void cardsInSameRowKeepEqualSizeWhenContentHeightsDiffer() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                ((TextView) grid.getChildAt(0).findViewById(R.id.task_execution_status))
+                        .setText("等待执行\n等待授权\n状态说明");
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View first = grid.getChildAt(0);
+                View second = grid.getChildAt(1);
+                assertTrue(first.getWidth() > 0);
+                assertTrue(first.getHeight() > 0);
+                assertTrue(Math.abs(first.getWidth() - second.getWidth()) <= 1);
+                assertEquals(first.getHeight(), second.getHeight());
+                assertTrue(second.performLongClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(grid.getChildAt(0).getHeight(), grid.getChildAt(1).getHeight());
+            });
+        }
+    }
+
+    private void tapView(MainActivity activity, View view) {
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        long downTime = SystemClock.uptimeMillis();
+        float screenX = location[0] + view.getWidth() / 2f;
+        float screenY = location[1] + view.getHeight() / 2f;
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,
+                screenX, screenY, 0);
+        MotionEvent up = MotionEvent.obtain(downTime, downTime + 50, MotionEvent.ACTION_UP,
+                screenX, screenY, 0);
+        try {
+            activity.dispatchTouchEvent(down);
+            activity.dispatchTouchEvent(up);
+        } finally {
+            down.recycle();
+            up.recycle();
         }
     }
 

@@ -9,6 +9,7 @@ import com.ymlku.shell.TimerCommandType;
 import android.os.Bundle;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.GridLayout;
@@ -19,6 +20,9 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -28,6 +32,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public class TimerFragment extends Fragment {
+    private static final String DELETE_TASK_ID = "delete_task_id";
+    private String deleteTaskId;
     private SharedPreferences executionPreferences;
     private final SharedPreferences.OnSharedPreferenceChangeListener executionListener =
             (preferences, key) -> {
@@ -44,11 +50,18 @@ public class TimerFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (savedInstanceState != null) {
+            deleteTaskId = savedInstanceState.getString(DELETE_TASK_ID);
+        }
         ViewCompat.setAccessibilityHeading(view.findViewById(R.id.route_name), true);
         executionPreferences = requireContext().getSharedPreferences(
                 TaskExecutionStore.PREFERENCES_NAME, Context.MODE_PRIVATE);
         executionPreferences.registerOnSharedPreferenceChangeListener(executionListener);
         view.findViewById(R.id.add_timer_task).setOnClickListener(button -> {
+            if (deleteTaskId != null) {
+                clearDeleteMode();
+                return;
+            }
             if (getChildFragmentManager().findFragmentByTag(AddTimerTaskDialog.TAG) == null) {
                 new AddTimerTaskDialog().show(getChildFragmentManager(), AddTimerTaskDialog.TAG);
             }
@@ -104,7 +117,11 @@ public class TimerFragment extends Fragment {
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
         taskGrid.removeAllViews();
         LayoutInflater inflater = getLayoutInflater();
-        List<TimerTask> savedTasks = new TimerTaskStore(requireContext()).loadTasks();
+        TimerTaskStore store = new TimerTaskStore(requireContext());
+        List<TimerTask> savedTasks = store.loadTasks();
+        for (String taskId : store.loadDeletedExampleIds()) {
+            examples.remove(taskId);
+        }
         List<TimerTask> displayedTasks = new ArrayList<>();
         for (TimerTask task : savedTasks) {
             if (examples.containsKey(task.id)) {
@@ -116,6 +133,7 @@ public class TimerFragment extends Fragment {
         displayedTasks.addAll(examples.values());
         for (TimerTask task : displayedTasks) {
             View card = inflater.inflate(R.layout.item_timer_task, taskGrid, false);
+            card.setTag(task.id);
             ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
             ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
             ((TextView) card.findViewById(R.id.task_date)).setText(task.executionTime.format(
@@ -126,7 +144,24 @@ public class TimerFragment extends Fragment {
                     .setText(TimerCommandType.fromCommand(task.command).labelResId());
             ((TextView) card.findViewById(R.id.task_execution_status))
                     .setText(new TaskExecutionStore(requireContext()).label(task));
+            card.findViewById(R.id.delete_timer_task)
+                    .setContentDescription(getString(R.string.delete_timer_task, task.title));
+            card.setOnLongClickListener(pressedCard -> {
+                deleteTaskId = task.id;
+                updateDeleteStyles(view);
+                return true;
+            });
             card.setOnClickListener(clickedCard -> {
+                if (task.id.equals(deleteTaskId)) {
+                    store.deleteTask(task.id);
+                    deleteTaskId = null;
+                    renderTasks(view);
+                    return;
+                }
+                if (deleteTaskId != null) {
+                    clearDeleteMode();
+                    return;
+                }
                 if (getChildFragmentManager().findFragmentByTag(AddTimerTaskDialog.TAG) == null) {
                     AddTimerTaskDialog.forTask(task)
                             .show(getChildFragmentManager(), AddTimerTaskDialog.TAG);
@@ -134,9 +169,57 @@ public class TimerFragment extends Fragment {
             });
             taskGrid.addView(card);
         }
+        updateDeleteStyles(view);
         TextView summary = view.findViewById(R.id.task_summary);
         summary.setText(getString(R.string.timer_task_summary,
-                displayedTasks.size(), demoTasks.length));
+                displayedTasks.size(), examples.size()));
+    }
+
+    private void updateDeleteStyles(View view) {
+        GridLayout grid = view.findViewById(R.id.task_grid);
+        for (int cardIndex = 0; cardIndex < grid.getChildCount(); cardIndex++) {
+            MaterialCardView card = (MaterialCardView) grid.getChildAt(cardIndex);
+            boolean deleting = card.getTag().equals(deleteTaskId);
+            card.findViewById(R.id.task_content).setVisibility(deleting ? View.INVISIBLE : View.VISIBLE);
+            View deleteLabel = card.findViewById(R.id.delete_timer_task);
+            deleteLabel.setVisibility(deleting ? View.VISIBLE : View.GONE);
+            card.setCardBackgroundColor(MaterialColors.getColor(card, deleting
+                    ? com.google.android.material.R.attr.colorErrorContainer
+                    : com.google.android.material.R.attr.colorSurfaceVariant));
+            card.setContentDescription(deleting ? deleteLabel.getContentDescription() : null);
+        }
+    }
+
+    private void clearDeleteMode() {
+        deleteTaskId = null;
+        View view = getView();
+        if (view != null) {
+            updateDeleteStyles(view);
+        }
+    }
+
+    public boolean dismissDeleteModeOutside(float screenX, float screenY) {
+        View view = getView();
+        if (deleteTaskId == null || view == null) {
+            return false;
+        }
+        GridLayout grid = view.findViewById(R.id.task_grid);
+        Rect bounds = new Rect();
+        for (int cardIndex = 0; cardIndex < grid.getChildCount(); cardIndex++) {
+            View card = grid.getChildAt(cardIndex);
+            if (deleteTaskId.equals(card.getTag()) && card.getGlobalVisibleRect(bounds)
+                    && bounds.contains((int) screenX, (int) screenY)) {
+                return false;
+            }
+        }
+        clearDeleteMode();
+        return true;
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(DELETE_TASK_ID, deleteTaskId);
     }
 
     @Override

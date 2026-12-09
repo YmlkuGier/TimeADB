@@ -11,12 +11,15 @@ import org.json.JSONException;
 
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class TimerTaskStore {
     public static final Object LOCK = new Object();
     public static final String PREFERENCES_NAME = "timer_tasks";
     private static final String TASKS = "tasks";
+    private static final String DELETED_EXAMPLES = "deleted_examples";
 
     private final SharedPreferences preferences;
     private final Context context;
@@ -86,7 +89,42 @@ public final class TimerTaskStore {
         }
     }
 
+    public Set<String> loadDeletedExampleIds() {
+        synchronized (LOCK) {
+            return new HashSet<>(preferences.getStringSet(DELETED_EXAMPLES, new HashSet<>()));
+        }
+    }
+
+    public void deleteTask(String taskId) {
+        synchronized (LOCK) {
+            List<TimerTask> tasks = loadTasks();
+            List<TimerTask> removedTasks = new ArrayList<>();
+            for (TimerTask task : tasks) {
+                if (task.id.equals(taskId)) {
+                    removedTasks.add(task);
+                }
+            }
+            tasks.removeAll(removedTasks);
+            SharedPreferences.Editor editor = preferences.edit();
+            if (taskId.startsWith("demo_")) {
+                Set<String> deletedExamples = loadDeletedExampleIds();
+                deletedExamples.add(taskId);
+                editor.putStringSet(DELETED_EXAMPLES, deletedExamples);
+            }
+            writeTasks(tasks, editor);
+            TimerTaskScheduler scheduler = new TimerTaskScheduler(context);
+            for (TimerTask task : removedTasks) {
+                scheduler.cancel(task);
+            }
+            new TaskExecutionStore(context).remove(taskId);
+        }
+    }
+
     private void writeTasks(List<TimerTask> tasks) {
+        writeTasks(tasks, preferences.edit());
+    }
+
+    private void writeTasks(List<TimerTask> tasks, SharedPreferences.Editor editor) {
         JSONArray savedTasks = new JSONArray();
         for (TimerTask savedTask : tasks) {
             try {
@@ -95,7 +133,7 @@ public final class TimerTaskStore {
                 throw new IllegalStateException("Unable to serialize timer task", exception);
             }
         }
-        if (!preferences.edit().putString(TASKS, savedTasks.toString()).commit()) {
+        if (!editor.putString(TASKS, savedTasks.toString()).commit()) {
             throw new IllegalStateException("Unable to save timer tasks");
         }
     }

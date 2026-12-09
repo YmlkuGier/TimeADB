@@ -224,6 +224,32 @@ public class TimerExecutionTest {
         }
     }
 
+    @Test
+    public void deletingTaskCancelsAlarmClearsRecordAndRejectsLateResults() {
+        TimerTask task = futureTask("adb shell echo deleted");
+        TimerTask neighbor = futureTask("su -c 'echo retained'");
+        tasks.addTask(task);
+        tasks.addTask(neighbor);
+        createOperation(task);
+        assertTrue(hasOperation(task));
+        assertTrue(executions.set(task, TaskExecutionStore.WAITING, "old output"));
+        assertTrue(executions.claim(task));
+
+        tasks.deleteTask(task.id);
+
+        assertEquals(1, tasks.loadTasks().size());
+        assertEquals(neighbor.id, tasks.loadTasks().get(0).id);
+        assertFalse(hasOperation(task));
+        assertFalse(executions.isCurrent(task));
+        assertEquals("", executions.status(task));
+        assertEquals("", executions.output(task));
+        assertFalse(executions.finish(task, TaskExecutionStore.SUCCESS, "late output"));
+        assertFalse(executions.set(task, TaskExecutionStore.FAILED, "late error"));
+        scheduler.restore(false);
+        assertFalse(hasOperation(task));
+        assertEquals("", executions.status(task));
+    }
+
     private TimerTask futureTask(String command) {
         return new TimerTask("任务", "", "", LocalDateTime.now().plusDays(1), command);
     }

@@ -87,6 +87,14 @@ public final class TaskExecutionStore {
         }
     }
 
+    public void remove(String taskId) {
+        synchronized (TimerTaskStore.LOCK) {
+            if (!preferences.edit().remove(taskId).commit()) {
+                throw new IllegalStateException("Unable to remove task execution record");
+            }
+        }
+    }
+
     public boolean finish(TimerTask task, String status, String output) {
         synchronized (TimerTaskStore.LOCK) {
             return RUNNING.equals(status(task)) && set(task, status, output);

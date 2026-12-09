@@ -4,6 +4,7 @@ import com.ymlku.R;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -23,6 +24,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String SELECTED_ROUTE = "selected_route";
 
     private BottomNavigationView bottomNavigation;
+    private boolean dismissingDeleteMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,6 +52,23 @@ public class MainActivity extends AppCompatActivity {
                 ? R.id.navigation_timer
                 : savedInstanceState.getInt(SELECTED_ROUTE, R.id.navigation_timer);
         bottomNavigation.setSelectedItemId(selectedRoute);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            Fragment current = getSupportFragmentManager().findFragmentById(R.id.page_container);
+            dismissingDeleteMode = current instanceof TimerFragment
+                    && ((TimerFragment) current).dismissDeleteModeOutside(event.getRawX(), event.getRawY());
+        }
+        if (dismissingDeleteMode) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP
+                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                dismissingDeleteMode = false;
+            }
+            return true;
+        }
+        return super.dispatchTouchEvent(event);
     }
 
     private boolean showRoute(int routeId) {

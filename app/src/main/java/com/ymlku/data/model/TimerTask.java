@@ -1,4 +1,4 @@
-package com.ymlku;
+package com.ymlku.data.model;
 
 import android.os.Bundle;
 
@@ -8,20 +8,20 @@ import org.json.JSONObject;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-final class TimerTask {
-    final String id;
-    final String title;
-    final String subtitle;
-    final String notes;
-    final LocalDateTime executionTime;
-    final String command;
+public final class TimerTask {
+    public final String id;
+    public final String title;
+    public final String subtitle;
+    public final String notes;
+    public final LocalDateTime executionTime;
+    public final String command;
 
-    TimerTask(String title, String subtitle, String notes, LocalDateTime executionTime,
+    public TimerTask(String title, String subtitle, String notes, LocalDateTime executionTime,
             String command) {
         this(UUID.randomUUID().toString(), title, subtitle, notes, executionTime, command);
     }
 
-    TimerTask(String id, String title, String subtitle, String notes, LocalDateTime executionTime,
+    public TimerTask(String id, String title, String subtitle, String notes, LocalDateTime executionTime,
             String command) {
         this.id = id;
         this.title = title;
@@ -31,7 +31,7 @@ final class TimerTask {
         this.command = command;
     }
 
-    Bundle toBundle() {
+    public Bundle toBundle() {
         Bundle result = new Bundle();
         result.putString("id", id);
         result.putString("title", title);
@@ -42,7 +42,7 @@ final class TimerTask {
         return result;
     }
 
-    static TimerTask fromBundle(Bundle result) {
+    public static TimerTask fromBundle(Bundle result) {
         return new TimerTask(result.getString("id", UUID.randomUUID().toString()),
                 result.getString("title", ""), result.getString("subtitle", ""),
                 result.getString("notes", ""),
@@ -50,7 +50,7 @@ final class TimerTask {
                 result.getString("command", ""));
     }
 
-    JSONObject toJson() throws JSONException {
+    public JSONObject toJson() throws JSONException {
         return new JSONObject()
                 .put("id", id)
                 .put("title", title)
@@ -60,7 +60,7 @@ final class TimerTask {
                 .put("command", command);
     }
 
-    static TimerTask fromJson(JSONObject result) throws JSONException {
+    public static TimerTask fromJson(JSONObject result) throws JSONException {
         return new TimerTask(result.optString("id", UUID.randomUUID().toString()),
                 result.getString("title"), result.optString("subtitle"),
                 result.optString("notes"), LocalDateTime.parse(result.getString("execution_time")),

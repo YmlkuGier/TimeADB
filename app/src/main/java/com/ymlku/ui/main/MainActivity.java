@@ -1,4 +1,6 @@
-package com.ymlku;
+package com.ymlku.ui.main;
+
+import com.ymlku.R;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
@@ -12,6 +14,10 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.ymlku.scheduler.TimerTaskScheduler;
+import com.ymlku.ui.countdown.CountdownFragment;
+import com.ymlku.ui.settings.SettingsFragment;
+import com.ymlku.ui.timer.TimerFragment;
 
 public class MainActivity extends AppCompatActivity {
     private static final String SELECTED_ROUTE = "selected_route";

@@ -1,4 +1,6 @@
-package com.ymlku;
+package com.ymlku.shell;
+
+import com.ymlku.data.model.TimerTask;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;

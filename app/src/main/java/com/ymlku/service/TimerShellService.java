@@ -1,4 +1,7 @@
-package com.ymlku;
+package com.ymlku.service;
+
+import com.ymlku.ITimerShellService;
+import com.ymlku.shell.AdbShellCommand;
 
 import android.os.Bundle;
 

@@ -1,9 +1,11 @@
-package com.ymlku;
+package com.ymlku.shell;
+
+import com.ymlku.R;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-enum TimerCommandType {
+public enum TimerCommandType {
     ROOT_SHELL,
     ADB,
     CUSTOM;
@@ -11,7 +13,7 @@ enum TimerCommandType {
     private static final Pattern LINE_BREAK = Pattern.compile("\\R");
     private static final Pattern COMMAND_PREFIX = Pattern.compile("^(adb|su)(?=\\s|$)");
 
-    static TimerCommandType fromCommand(String command) {
+    public static TimerCommandType fromCommand(String command) {
         if (command == null || LINE_BREAK.matcher(command).find()) {
             return CUSTOM;
         }
@@ -23,7 +25,7 @@ enum TimerCommandType {
         return CUSTOM;
     }
 
-    int labelResId() {
+    public int labelResId() {
         switch (this) {
             case ROOT_SHELL:
                 return R.string.command_type_root;

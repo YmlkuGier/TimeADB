@@ -1,4 +1,6 @@
-package com.ymlku;
+package com.ymlku.ui.countdown;
+
+import com.ymlku.R;
 
 import androidx.fragment.app.Fragment;
 

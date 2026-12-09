@@ -1,4 +1,4 @@
-package com.ymlku;
+package com.ymlku.shell;
 
 import static org.junit.Assert.assertEquals;
 

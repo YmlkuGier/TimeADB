@@ -1,4 +1,8 @@
-package com.ymlku;
+package com.ymlku.ui.settings;
+
+import com.ymlku.R;
+import com.ymlku.scheduler.TimerTaskScheduler;
+import com.ymlku.shell.ShizukuShellClient;
 
 import android.Manifest;
 import android.content.Intent;

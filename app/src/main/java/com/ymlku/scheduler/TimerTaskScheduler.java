@@ -1,4 +1,10 @@
-package com.ymlku;
+package com.ymlku.scheduler;
+
+import com.ymlku.data.local.TaskExecutionStore;
+import com.ymlku.data.local.TimerTaskStore;
+import com.ymlku.data.model.TimerTask;
+import com.ymlku.receiver.TimerAlarmReceiver;
+import com.ymlku.shell.AdbShellCommand;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
@@ -9,30 +15,30 @@ import android.os.Build;
 
 import java.time.ZoneId;
 
-final class TimerTaskScheduler {
-    static final String ACTION_EXECUTE = "com.ymlku.EXECUTE_TIMER_TASK";
-    static final String EXTRA_ID = "task_id";
-    static final String EXTRA_REVISION = "task_revision";
+public final class TimerTaskScheduler {
+    public static final String ACTION_EXECUTE = "com.ymlku.EXECUTE_TIMER_TASK";
+    public static final String EXTRA_ID = "task_id";
+    public static final String EXTRA_REVISION = "task_revision";
     private final Context context;
     private final AlarmManager alarmManager;
     private final TaskExecutionStore executions;
 
-    TimerTaskScheduler(Context context) {
+    public TimerTaskScheduler(Context context) {
         this.context = context.getApplicationContext();
         alarmManager = context.getSystemService(AlarmManager.class);
         executions = new TaskExecutionStore(context);
     }
 
-    boolean hasExactAlarmPermission() {
+    public boolean hasExactAlarmPermission() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 || alarmManager.canScheduleExactAlarms();
     }
 
-    static long triggerAt(TimerTask task) {
+    public static long triggerAt(TimerTask task) {
         return task.executionTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
     }
 
-    void schedule(TimerTask task) {
+    public void schedule(TimerTask task) {
         schedule(task, false);
     }
 
@@ -79,7 +85,7 @@ final class TimerTaskScheduler {
         }
     }
 
-    void restore(boolean afterBoot) {
+    public void restore(boolean afterBoot) {
         synchronized (TimerTaskStore.LOCK) {
             for (TimerTask task : new TimerTaskStore(context).loadTasks()) {
                 if ((afterBoot && TaskExecutionStore.RUNNING.equals(executions.status(task)))
@@ -91,7 +97,7 @@ final class TimerTaskScheduler {
         }
     }
 
-    void cancel(TimerTask task) {
+    public void cancel(TimerTask task) {
         synchronized (TimerTaskStore.LOCK) {
             PendingIntent operation = operation(task, PendingIntent.FLAG_NO_CREATE);
             if (operation != null) {

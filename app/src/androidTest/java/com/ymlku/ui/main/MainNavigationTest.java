@@ -1,4 +1,6 @@
-package com.ymlku;
+package com.ymlku.ui.main;
+
+import com.ymlku.R;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;

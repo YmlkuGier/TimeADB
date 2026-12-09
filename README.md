@@ -1,6 +1,28 @@
 # TimeADB
 支持定时和倒计时执行adb指令的软件（开发中）
 
+## 代码目录
+
+`app/src/main/java/com/ymlku/` 下按用途整理：
+
+```text
+com/ymlku/
+├── ui/
+│   ├── main/         MainActivity，应用入口与底部导航
+│   ├── timer/        定时页面与任务表单
+│   ├── countdown/    倒计时页面
+│   └── settings/     设置页面
+├── data/
+│   ├── model/        任务数据模型
+│   └── local/        任务与执行记录的本地存储
+├── scheduler/        定时调度与恢复
+├── receiver/         闹钟及系统事件广播接收器
+├── service/          后台执行服务与 Shizuku 用户服务
+└── shell/            共用命令解析、命令类型与 Shizuku 客户端
+```
+
+定时与倒计时共用的命令能力放在 `shell/`，执行记录放在 `data/local/`。单元测试及设备测试按对应源码包组织。此次调整保留现有类名、业务逻辑和存储格式。
+
 ## 定时 ADB 命令
 
 1. 安装并启动 Shizuku，在 TimeADB 的「设置」页授予 Shizuku 权限。

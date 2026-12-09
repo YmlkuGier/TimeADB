@@ -1,12 +1,14 @@
-package com.ymlku;
+package com.ymlku.shell;
+
+import com.ymlku.data.model.TimerTask;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-final class AdbShellCommand {
+public final class AdbShellCommand {
     private static final Pattern COMMAND = Pattern.compile("^adb[ \\t]+shell[ \\t]+(.+)$");
 
-    static String extract(String command) {
+    public static String extract(String command) {
         if (TimerCommandType.fromCommand(command) != TimerCommandType.ADB) {
             throw new IllegalArgumentException("仅支持单行 adb shell <命令>");
         }
@@ -33,7 +35,7 @@ final class AdbShellCommand {
         return shell;
     }
 
-    static boolean supports(TimerTask task) {
+    public static boolean supports(TimerTask task) {
         try {
             extract(task.command);
             return !task.id.startsWith("demo_");

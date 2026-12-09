@@ -1,4 +1,7 @@
-package com.ymlku;
+package com.ymlku.data.local;
+
+import com.ymlku.data.model.TimerTask;
+import com.ymlku.scheduler.TimerTaskScheduler;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -10,20 +13,20 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 
-final class TimerTaskStore {
-    static final Object LOCK = new Object();
-    static final String PREFERENCES_NAME = "timer_tasks";
+public final class TimerTaskStore {
+    public static final Object LOCK = new Object();
+    public static final String PREFERENCES_NAME = "timer_tasks";
     private static final String TASKS = "tasks";
 
     private final SharedPreferences preferences;
     private final Context context;
 
-    TimerTaskStore(Context context) {
+    public TimerTaskStore(Context context) {
         this.context = context.getApplicationContext();
         preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
     }
 
-    List<TimerTask> loadTasks() {
+    public List<TimerTask> loadTasks() {
         synchronized (LOCK) {
             return readTasks();
         }
@@ -53,7 +56,7 @@ final class TimerTaskStore {
         return tasks;
     }
 
-    void addTask(TimerTask task) {
+    public void addTask(TimerTask task) {
         synchronized (LOCK) {
             List<TimerTask> tasks = loadTasks();
             tasks.add(0, task);
@@ -62,7 +65,7 @@ final class TimerTaskStore {
         }
     }
 
-    void updateTask(TimerTask task) {
+    public void updateTask(TimerTask task) {
         synchronized (LOCK) {
             List<TimerTask> tasks = loadTasks();
             for (int taskIndex = 0; taskIndex < tasks.size(); taskIndex++) {

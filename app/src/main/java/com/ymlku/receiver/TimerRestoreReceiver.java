@@ -1,4 +1,6 @@
-package com.ymlku;
+package com.ymlku.receiver;
+
+import com.ymlku.scheduler.TimerTaskScheduler;
 
 import android.app.AlarmManager;
 import android.content.BroadcastReceiver;

@@ -1,4 +1,7 @@
-package com.ymlku;
+package com.ymlku.shell;
+
+import com.ymlku.ITimerShellService;
+import com.ymlku.service.TimerShellService;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -17,8 +20,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import rikka.shizuku.Shizuku;
 
-final class ShizukuShellClient {
-    static boolean isAuthorized() {
+public final class ShizukuShellClient {
+    public static boolean isAuthorized() {
         try {
             return Shizuku.pingBinder() && !Shizuku.isPreV11()
                     && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
@@ -27,7 +30,7 @@ final class ShizukuShellClient {
         }
     }
 
-    Bundle execute(Context context, String command) throws Exception {
+    public Bundle execute(Context context, String command) throws Exception {
         CountDownLatch binderReady = new CountDownLatch(1);
         Shizuku.OnBinderReceivedListener listener = binderReady::countDown;
         Shizuku.addBinderReceivedListenerSticky(listener);

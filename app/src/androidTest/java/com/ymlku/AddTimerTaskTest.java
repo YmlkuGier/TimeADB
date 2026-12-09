@@ -39,6 +39,12 @@ public class AddTimerTaskTest {
     @Before
     public void clearSavedTasks() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimerTaskScheduler scheduler = new TimerTaskScheduler(context);
+        for (TimerTask task : new TimerTaskStore(context).loadTasks()) {
+            scheduler.cancel(task);
+        }
+        assertTrue(context.getSharedPreferences(TaskExecutionStore.PREFERENCES_NAME,
+                Context.MODE_PRIVATE).edit().clear().commit());
         assertTrue(context.getSharedPreferences(TimerTaskStore.PREFERENCES_NAME, Context.MODE_PRIVATE)
                 .edit().clear().commit());
     }

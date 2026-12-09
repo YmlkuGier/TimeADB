@@ -11,16 +11,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class TimerTaskStore {
+    static final Object LOCK = new Object();
     static final String PREFERENCES_NAME = "timer_tasks";
     private static final String TASKS = "tasks";
 
     private final SharedPreferences preferences;
+    private final Context context;
 
     TimerTaskStore(Context context) {
+        this.context = context.getApplicationContext();
         preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
     }
 
     List<TimerTask> loadTasks() {
+        synchronized (LOCK) {
+            return readTasks();
+        }
+    }
+
+    private List<TimerTask> readTasks() {
         List<TimerTask> tasks = new ArrayList<>();
         JSONArray savedTasks;
         try {
@@ -45,22 +54,33 @@ final class TimerTaskStore {
     }
 
     void addTask(TimerTask task) {
-        List<TimerTask> tasks = loadTasks();
-        tasks.add(0, task);
-        writeTasks(tasks);
+        synchronized (LOCK) {
+            List<TimerTask> tasks = loadTasks();
+            tasks.add(0, task);
+            writeTasks(tasks);
+            new TimerTaskScheduler(context).schedule(task);
+        }
     }
 
     void updateTask(TimerTask task) {
-        List<TimerTask> tasks = loadTasks();
-        for (int taskIndex = 0; taskIndex < tasks.size(); taskIndex++) {
-            if (tasks.get(taskIndex).id.equals(task.id)) {
-                tasks.set(taskIndex, task);
-                writeTasks(tasks);
-                return;
+        synchronized (LOCK) {
+            List<TimerTask> tasks = loadTasks();
+            for (int taskIndex = 0; taskIndex < tasks.size(); taskIndex++) {
+                if (tasks.get(taskIndex).id.equals(task.id)) {
+                    if (!TaskExecutionStore.revision(tasks.get(taskIndex))
+                            .equals(TaskExecutionStore.revision(task))) {
+                        new TimerTaskScheduler(context).cancel(tasks.get(taskIndex));
+                    }
+                    tasks.set(taskIndex, task);
+                    writeTasks(tasks);
+                    new TimerTaskScheduler(context).schedule(task);
+                    return;
+                }
             }
+            tasks.add(task);
+            writeTasks(tasks);
+            new TimerTaskScheduler(context).schedule(task);
         }
-        tasks.add(task);
-        writeTasks(tasks);
     }
 
     private void writeTasks(List<TimerTask> tasks) {
@@ -72,6 +92,8 @@ final class TimerTaskStore {
                 throw new IllegalStateException("Unable to serialize timer task", exception);
             }
         }
-        preferences.edit().putString(TASKS, savedTasks.toString()).apply();
+        if (!preferences.edit().putString(TASKS, savedTasks.toString()).commit()) {
+            throw new IllegalStateException("Unable to save timer tasks");
+        }
     }
 }

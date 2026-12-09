@@ -1,6 +1,8 @@
 package com.ymlku;
 
 import android.os.Bundle;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.GridLayout;
@@ -20,6 +22,15 @@ import java.util.Locale;
 import java.util.Map;
 
 public class TimerFragment extends Fragment {
+    private SharedPreferences executionPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener executionListener =
+            (preferences, key) -> {
+                View view = getView();
+                if (view != null) {
+                    renderTasks(view);
+                }
+            };
+
     public TimerFragment() {
         super(R.layout.fragment_timer);
     }
@@ -28,6 +39,9 @@ public class TimerFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         ViewCompat.setAccessibilityHeading(view.findViewById(R.id.route_name), true);
+        executionPreferences = requireContext().getSharedPreferences(
+                TaskExecutionStore.PREFERENCES_NAME, Context.MODE_PRIVATE);
+        executionPreferences.registerOnSharedPreferenceChangeListener(executionListener);
         view.findViewById(R.id.add_timer_task).setOnClickListener(button -> {
             if (getChildFragmentManager().findFragmentByTag(AddTimerTaskDialog.TAG) == null) {
                 new AddTimerTaskDialog().show(getChildFragmentManager(), AddTimerTaskDialog.TAG);
@@ -104,6 +118,8 @@ public class TimerFragment extends Fragment {
                     DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())));
             ((TextView) card.findViewById(R.id.task_command_type))
                     .setText(TimerCommandType.fromCommand(task.command).labelResId());
+            ((TextView) card.findViewById(R.id.task_execution_status))
+                    .setText(new TaskExecutionStore(requireContext()).label(task));
             card.setOnClickListener(clickedCard -> {
                 if (getChildFragmentManager().findFragmentByTag(AddTimerTaskDialog.TAG) == null) {
                     AddTimerTaskDialog.forTask(task)
@@ -115,5 +131,21 @@ public class TimerFragment extends Fragment {
         TextView summary = view.findViewById(R.id.task_summary);
         summary.setText(getString(R.string.timer_task_summary,
                 displayedTasks.size(), demoTasks.length));
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        View view = getView();
+        if (view != null) {
+            renderTasks(view);
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        executionPreferences.unregisterOnSharedPreferenceChangeListener(executionListener);
+        executionPreferences = null;
+        super.onDestroyView();
     }
 }

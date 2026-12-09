@@ -73,6 +73,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        new TimerTaskScheduler(this).restore(false);
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putInt(SELECTED_ROUTE, bottomNavigation.getSelectedItemId());
         super.onSaveInstanceState(outState);

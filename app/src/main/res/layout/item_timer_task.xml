@@ -64,6 +64,14 @@
             android:textAppearance="?attr/textAppearanceHeadlineSmall"
             android:textColor="?attr/colorOnSurface" />
 
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/task_execution_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

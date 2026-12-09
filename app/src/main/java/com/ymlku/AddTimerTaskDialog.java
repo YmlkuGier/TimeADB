@@ -75,6 +75,11 @@ public class AddTimerTaskDialog extends DialogFragment {
             ((TextView) formView.findViewById(R.id.task_subtitle_input)).setText(editingTask.subtitle);
             ((TextView) formView.findViewById(R.id.task_notes_input)).setText(editingTask.notes);
             ((TextView) formView.findViewById(R.id.task_command_input)).setText(editingTask.command);
+            TaskExecutionStore executions = new TaskExecutionStore(requireContext());
+            TextView output = formView.findViewById(R.id.task_execution_output);
+            output.setText(getString(R.string.execution_result,
+                    getString(executions.label(editingTask)), executions.output(editingTask)));
+            output.setVisibility(View.VISIBLE);
         }
         formView.findViewById(R.id.task_date_input).setOnClickListener(view -> showDatePicker());
         formView.findViewById(R.id.task_time_input).setOnClickListener(view -> showTimePicker());

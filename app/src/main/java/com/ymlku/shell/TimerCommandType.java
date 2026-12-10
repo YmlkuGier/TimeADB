@@ -14,15 +14,20 @@ public enum TimerCommandType {
     private static final Pattern COMMAND_PREFIX = Pattern.compile("^(adb|su)(?=\\s|$)");
 
     public static TimerCommandType fromCommand(String command) {
-        if (command == null || LINE_BREAK.matcher(command).find()) {
+        String normalized = normalize(command);
+        if (normalized == null || normalized.indexOf('\n') >= 0) {
             return CUSTOM;
         }
 
-        Matcher prefix = COMMAND_PREFIX.matcher(command.trim());
+        Matcher prefix = COMMAND_PREFIX.matcher(normalized);
         if (prefix.find()) {
             return "adb".equals(prefix.group(1)) ? ADB : ROOT_SHELL;
         }
         return CUSTOM;
+    }
+
+    static String normalize(String command) {
+        return command == null ? null : LINE_BREAK.matcher(command).replaceAll("\n").trim();
     }
 
     public int labelResId() {
@@ -44,6 +49,9 @@ public enum TimerCommandType {
                     return true;
                 case ROOT_SHELL:
                     RootShellCommand.extract(command);
+                    return true;
+                case CUSTOM:
+                    CustomShellCommand.validate(command);
                     return true;
                 default:
                     return false;

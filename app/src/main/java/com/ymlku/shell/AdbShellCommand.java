@@ -13,7 +13,7 @@ public final class AdbShellCommand {
         if (command.indexOf('\0') >= 0) {
             throw new IllegalArgumentException("命令不能包含空字符");
         }
-        Matcher matcher = COMMAND.matcher(command.trim());
+        Matcher matcher = COMMAND.matcher(TimerCommandType.normalize(command));
         if (!matcher.matches() || matcher.group(1).trim().isEmpty()
                 || matcher.group(1).trim().startsWith("-")) {
             throw new IllegalArgumentException("仅支持 adb shell <命令>，不支持电脑端命令或设备选择参数");

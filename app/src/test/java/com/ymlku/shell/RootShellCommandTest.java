@@ -11,6 +11,8 @@ public class RootShellCommandTest {
     @Test
     public void extractsScriptAndPreservesOperatorsAndParameterQuotes() {
         assertEquals("id", RootShellCommand.extract("  su\t-c\tid  "));
+        assertEquals("id", RootShellCommand.extract("\r\n \t\nsu -c id\n\n"));
+        assertEquals("id", RootShellCommand.extract("su -c id\r"));
         assertEquals("echo 'hello world' && id | cat > /dev/null",
                 RootShellCommand.extract("su -c echo 'hello world' && id | cat > /dev/null"));
         assertEquals("printf \"%s\" \"hello world\"",
@@ -32,7 +34,7 @@ public class RootShellCommandTest {
     public void rejectsInteractiveUnsupportedEmptyAndMultilineCommands() {
         String[] commands = {null, "", "su", "su -c", "su -c   ", "su 0 id",
                 "su --command id", "su -c -h", "SU -c id", "adb shell id", "id",
-                "su -c ''", "su -c \" \"", "su -c id\n", "su -c id\r",
+                "su -c ''", "su -c \" \"", "su -c id\npwd",
                 "su -c id\u2028pwd", "su -c echo \0", "su -c 'echo hello",
                 "su -c \"echo hello", "su -c 'id' && id", "su -c 'id' extra", "su -c 'id'\\"};
         for (String command : commands) {
@@ -42,7 +44,7 @@ public class RootShellCommandTest {
     }
 
     @Test
-    public void executableCommandsIncludeAdbAndRootButNotOtherCommandTypes() {
+    public void executableCommandsIncludeAdbRootAndCustomScripts() {
         assertTrue(TimerCommandType.supportsExecution("adb shell id"));
         assertTrue(TimerCommandType.supportsExecution("su -c id"));
         assertTrue(TimerCommandType.supportsExecution("su -c 'echo hello && id'"));
@@ -50,7 +52,7 @@ public class RootShellCommandTest {
         assertFalse(TimerCommandType.supportsExecution("su"));
         assertFalse(TimerCommandType.supportsExecution("su 0 id"));
         assertFalse(TimerCommandType.supportsExecution("su -c ''"));
-        assertFalse(TimerCommandType.supportsExecution("su -c id\npwd"));
-        assertFalse(TimerCommandType.supportsExecution("echo hello"));
+        assertTrue(TimerCommandType.supportsExecution("su -c id\npwd"));
+        assertTrue(TimerCommandType.supportsExecution("echo hello"));
     }
 }

@@ -55,7 +55,8 @@ public class TimerExecutionTest {
 
     @Test
     public void duplicateDeliveriesAreClaimedOnceAndCompletedTasksAreNotRescheduled() {
-        for (String command : new String[]{"adb shell echo hello", "su -c 'echo hello'"}) {
+        for (String command : new String[]{"adb shell echo hello", "su -c 'echo hello'",
+                "echo first\nadb shell echo hello"}) {
             TimerTask task = futureTask(command);
             tasks.addTask(task);
             assertTrue(executions.set(task, TaskExecutionStore.WAITING, ""));
@@ -112,20 +113,24 @@ public class TimerExecutionTest {
     }
 
     @Test
-    public void rootTasksAreScheduledAndRestoredWithTheSamePermissionChecks() {
-        TimerTask task = futureTask("su -c 'echo root-task'");
-        tasks.addTask(task);
-        assertTrue(TimerTaskScheduler.supports(task));
-        if (scheduler.hasExactAlarmPermission()) {
-            assertEquals(TaskExecutionStore.WAITING, executions.status(task));
-            assertEquals(R.string.execution_waiting, executions.label(task));
-            assertTrue(hasOperation(task));
-            scheduler.cancel(task);
-            scheduler.restore(false);
-            assertTrue(hasOperation(task));
-        } else {
-            assertEquals(TaskExecutionStore.NEED_PERMISSION, executions.status(task));
-            assertFalse(hasOperation(task));
+    public void supportedCommandTypesAreScheduledAndRestoredWithTheSamePermissionChecks() {
+        for (String command : new String[]{"su -c 'echo root-task'", "echo custom-task",
+                "\n \t\r\nadb shell echo blank-line-task\r\n",
+                "adb shell echo first\nadb shell echo second"}) {
+            TimerTask task = futureTask(command);
+            tasks.addTask(task);
+            assertTrue(TimerTaskScheduler.supports(task));
+            if (scheduler.hasExactAlarmPermission()) {
+                assertEquals(TaskExecutionStore.WAITING, executions.status(task));
+                assertEquals(R.string.execution_waiting, executions.label(task));
+                assertTrue(hasOperation(task));
+                scheduler.cancel(task);
+                scheduler.restore(false);
+                assertTrue(hasOperation(task));
+            } else {
+                assertEquals(TaskExecutionStore.NEED_PERMISSION, executions.status(task));
+                assertFalse(hasOperation(task));
+            }
         }
     }
 
@@ -164,6 +169,9 @@ public class TimerExecutionTest {
         Bundle success = shell.execute("adb shell printf hello");
         assertEquals(0, success.getInt("exit_code"));
         assertEquals("hello", success.getString("output"));
+        Bundle withBlankLines = shell.execute("\n \t\r\nadb shell printf hello\r\n\n");
+        assertEquals(0, withBlankLines.getInt("exit_code"));
+        assertEquals("hello", withBlankLines.getString("output"));
         Bundle failure = shell.execute("adb shell echo failure >&2; exit 7");
         assertEquals(7, failure.getInt("exit_code"));
         assertTrue(failure.getString("output").contains("failure"));
@@ -174,11 +182,87 @@ public class TimerExecutionTest {
     }
 
     @Test
+    public void customShellRunsOrdinaryCommandsVariablesLoopsAndAdbShellLines() {
+        TimerShellService shell = new TimerShellService();
+        Bundle result = shell.execute("\nname='TimeADB'\n"
+                + "echo \"hello $name\"\n"
+                + "for value in one two; do echo \"$value\"; done\n"
+                + "adb shell printf '%s' device\n");
+        assertEquals(0, result.getInt("exit_code"));
+        assertEquals("hello TimeADB\none\ntwo\ndevice", result.getString("output"));
+    }
+
+    @Test
+    public void customShellPreservesArgumentsHeredocsAndConditionalFailures() {
+        Bundle result = new TimerShellService().execute("\r\n"
+                + "adb shell printf '[%s]\\n' 'hello world'\r\n"
+                + "adb shell 'printf quoted; echo payload'\r\n"
+                + "if adb shell false; then echo wrong; else echo handled; fi\r\n"
+                + "adb shell false || echo recovered\r\n"
+                + "cat <<'EOF'\r\nadb shell literal\r\n\r\nEOF\r\n");
+        assertEquals(result.getString("output"), 0, result.getInt("exit_code"));
+        assertEquals("[hello world]\nquotedpayload\nhandled\nrecovered\nadb shell literal\n\n",
+                result.getString("output"));
+    }
+
+    @Test
+    public void customAdbShellCommandsRunInSeparateShellsAndKeepExitCodes() {
+        TimerShellService shell = new TimerShellService();
+        Bundle result = shell.execute("original=$PWD\nadb shell cd /\n"
+                + "test \"$PWD\" = \"$original\"\nadb shell exit 0\necho retained");
+        assertEquals(result.getString("output"), 0, result.getInt("exit_code"));
+        assertEquals("retained\n", result.getString("output"));
+
+        Bundle failure = shell.execute("echo before\nadb shell 'echo failure >&2; exit 7'\necho after");
+        assertEquals(7, failure.getInt("exit_code"));
+        assertEquals("before\nfailure\n", failure.getString("output"));
+    }
+
+    @Test
+    public void customShellRejectsComputerAdbCommandsAndStopsAfterFailure() {
+        TimerShellService shell = new TimerShellService();
+        Bundle unsupported = shell.execute("adb install app.apk\necho should-not-run");
+        assertEquals(2, unsupported.getInt("exit_code"));
+        assertTrue(unsupported.getString("output").contains("仅支持本机 adb shell"));
+        assertFalse(unsupported.getString("output").contains("should-not-run"));
+
+        Bundle failure = shell.execute("echo before\nfalse\necho after");
+        assertEquals(1, failure.getInt("exit_code"));
+        assertTrue(failure.getString("output").contains("before"));
+        assertFalse(failure.getString("output").contains("after"));
+    }
+
+    @Test
+    public void customShellRejectsMissingPayloadOptionsAndEmptyScripts() {
+        TimerShellService shell = new TimerShellService();
+        for (String command : new String[]{"echo start\nadb", "echo start\nadb shell",
+                "echo start\nadb shell ''", "echo start\nadb shell -T id",
+                "echo start\nadb -s device shell id"}) {
+            Bundle result = shell.execute(command + "\necho after");
+            assertEquals(command + ": " + result.getString("output"), 2, result.getInt("exit_code"));
+            assertFalse(result.getString("output").contains("after"));
+        }
+        for (String command : new String[]{null, "\n\t\n", "echo \0bad", "su -c id"}) {
+            assertEquals(-1, shell.execute(command).getInt("exit_code"));
+        }
+    }
+
+    @Test
     public void alarmTriggersForegroundServiceAndRecordsShizukuResult() {
+        assertShizukuAlarm("\n \t\nadb shell echo timeadb-alarm-test\n", "timeadb-alarm-test");
+    }
+
+    @Test
+    public void customAlarmTriggersForegroundServiceAndRecordsShizukuResult() {
+        assertShizukuAlarm("name='timeadb-custom'\necho \"$name\"\n"
+                + "adb shell echo first\nadb shell echo second", "timeadb-custom\nfirst\nsecond");
+    }
+
+    private void assertShizukuAlarm(String command, String expectedOutput) {
         assumeTrue("需要精确定时权限", scheduler.hasExactAlarmPermission());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             TimerTask task = new TimerTask("触发测试", "", "", LocalDateTime.now().plusSeconds(2),
-                    "adb shell echo timeadb-alarm-test");
+                    command);
             boolean authorized = ShizukuShellClient.isAuthorized();
             tasks.addTask(task);
             assertEquals(TaskExecutionStore.WAITING, executions.status(task));
@@ -188,9 +272,11 @@ public class TimerExecutionTest {
                     && !TaskExecutionStore.FAILED.equals(executions.status(task))) {
                 SystemClock.sleep(100);
             }
+            Log.i("TimeADBTest", "Shizuku 已授权：" + authorized + "，定时结果："
+                    + executions.status(task) + "，输出：" + executions.output(task));
             if (authorized) {
                 assertEquals(executions.output(task), TaskExecutionStore.SUCCESS, executions.status(task));
-                assertTrue(executions.output(task).contains("timeadb-alarm-test"));
+                assertTrue(executions.output(task).contains(expectedOutput));
             } else {
                 assertEquals(executions.output(task), TaskExecutionStore.FAILED, executions.status(task));
                 assertTrue(executions.output(task).contains("Shizuku"));

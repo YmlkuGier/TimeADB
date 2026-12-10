@@ -12,6 +12,10 @@ public class TimerCommandTypeTest {
         assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("  adb install app.apk  "));
         assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("adb\tdevices"));
         assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("adb"));
+        assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("\nadb shell id"));
+        assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("\n \t\r\nadb shell id\r\n \t\n"));
+        assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("adb shell id\r\n"));
+        assertEquals(TimerCommandType.ADB, TimerCommandType.fromCommand("\nadb devices"));
     }
 
     @Test
@@ -21,14 +25,16 @@ public class TimerCommandTypeTest {
                 TimerCommandType.fromCommand("su --command reboot"));
         assertEquals(TimerCommandType.ROOT_SHELL, TimerCommandType.fromCommand("  su 0 id  "));
         assertEquals(TimerCommandType.ROOT_SHELL, TimerCommandType.fromCommand("su"));
+        assertEquals(TimerCommandType.ROOT_SHELL,
+                TimerCommandType.fromCommand("\r\n \t\nsu -c id\n\n"));
     }
 
     @Test
     public void usesCustomTypeForMultilineOrUnknownCommands() {
         assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("adb shell id\nadb shell pwd"));
         assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("su -c id\necho hello"));
-        assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("adb shell id\r\n"));
-        assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("\nadb devices"));
+        assertEquals(TimerCommandType.CUSTOM,
+                TimerCommandType.fromCommand("\n \t\nadb shell id\n\nadb shell pwd\n"));
         assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("su -c id\rpwd"));
         assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("adb devices\u2028pwd"));
         assertEquals(TimerCommandType.CUSTOM, TimerCommandType.fromCommand("shell id"));

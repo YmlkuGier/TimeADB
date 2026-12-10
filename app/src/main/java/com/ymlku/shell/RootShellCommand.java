@@ -13,7 +13,7 @@ public final class RootShellCommand {
         if (command.indexOf('\0') >= 0) {
             throw new IllegalArgumentException("命令不能包含空字符");
         }
-        Matcher matcher = COMMAND.matcher(command.trim());
+        Matcher matcher = COMMAND.matcher(TimerCommandType.normalize(command));
         if (!matcher.matches()) {
             throw new IllegalArgumentException("仅支持 su -c <命令>，不支持交互式 su 或其他 su 参数");
         }

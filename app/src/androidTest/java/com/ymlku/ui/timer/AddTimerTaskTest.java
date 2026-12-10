@@ -148,6 +148,42 @@ public class AddTimerTaskTest {
                 assertEquals(7, taskGrid.getChildCount());
                 assertEquals(title, ((TextView) taskGrid.getChildAt(0)
                         .findViewById(R.id.task_title)).getText().toString());
+                assertEquals(activity.getString(R.string.command_type_custom),
+                        ((TextView) taskGrid.getChildAt(0).findViewById(R.id.task_command_type))
+                                .getText().toString());
+                assertTrue(TimerTaskScheduler.supports(new TimerTaskStore(activity).loadTasks().get(0)));
+            });
+        }
+    }
+
+    @Test
+    public void leadingBlankLinesKeepAdbLabelAndCommandTextWhenEditing() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String command = "\n \t\r\nadb shell echo hello\r\n\n";
+        TimerTask task = new TimerTask("开头空行", "", "", LocalDateTime.now().plusDays(1), command);
+        new TimerTaskStore(context).addTask(task);
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(activity.getString(R.string.command_type_adb),
+                        ((TextView) grid.getChildAt(0).findViewById(R.id.task_command_type))
+                                .getText().toString());
+                assertTrue(TimerTaskScheduler.supports(task));
+            });
+            openCard(scenario, 0);
+            withForm(scenario, form -> {
+                AlertDialog dialog = (AlertDialog) form.requireDialog();
+                assertEquals(command, readInput(dialog, R.id.task_command_input));
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.recreate();
+            assertEquals(command, new TimerTaskStore(context).loadTasks().get(0).command);
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(activity.getString(R.string.command_type_adb),
+                        ((TextView) grid.getChildAt(0).findViewById(R.id.task_command_type))
+                                .getText().toString());
             });
         }
     }

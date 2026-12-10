@@ -14,6 +14,8 @@ public class AdbShellCommandTest {
         assertEquals("echo hello", AdbShellCommand.extract("adb shell 'echo hello'"));
         assertEquals("printf \"%s\" \"hello world\"",
                 AdbShellCommand.extract("adb shell printf \"%s\" \"hello world\""));
+        assertEquals("id", AdbShellCommand.extract("\n \t\r\nadb shell id\r\n\n"));
+        assertEquals("id", AdbShellCommand.extract("adb shell id\r"));
     }
 
     @Test
@@ -21,7 +23,7 @@ public class AdbShellCommandTest {
         String[] commands = {null, "", "adb", "adb shell", "adb shell   ",
                 "adb devices", "adb install app.apk", "adb push a b", "adb -s device shell id",
                 "adb shell -T id", "ADB shell id", "su -c id", "echo hello",
-                "adb shell id\nadb shell pwd", "adb shell id\r", "adb shell id\u2028pwd",
+                "adb shell id\nadb shell pwd", "adb shell id\u2028pwd",
                 "adb shell echo \0", "adb shell ''", "adb shell \" \""};
         for (String command : commands) {
             assertThrows(String.valueOf(command), IllegalArgumentException.class,

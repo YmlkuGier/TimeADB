@@ -57,6 +57,9 @@ public class TimerFragment extends Fragment {
         executionPreferences = requireContext().getSharedPreferences(
                 TaskExecutionStore.PREFERENCES_NAME, Context.MODE_PRIVATE);
         executionPreferences.registerOnSharedPreferenceChangeListener(executionListener);
+        GridLayout taskGrid = view.findViewById(R.id.task_grid);
+        taskGrid.addOnLayoutChangeListener((changedView, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> sizeTaskCards((GridLayout) changedView));
         view.findViewById(R.id.add_timer_task).setOnClickListener(button -> {
             if (deleteTaskId != null) {
                 clearDeleteMode();
@@ -170,9 +173,32 @@ public class TimerFragment extends Fragment {
             taskGrid.addView(card);
         }
         updateDeleteStyles(view);
+        sizeTaskCards(taskGrid);
         TextView summary = view.findViewById(R.id.task_summary);
         summary.setText(getString(R.string.timer_task_summary,
                 displayedTasks.size(), examples.size()));
+    }
+
+    private void sizeTaskCards(GridLayout taskGrid) {
+        int availableWidth = taskGrid.getWidth() - taskGrid.getPaddingLeft()
+                - taskGrid.getPaddingRight();
+        if (availableWidth <= 0 || taskGrid.getChildCount() == 0) {
+            return;
+        }
+        GridLayout.LayoutParams firstParams =
+                (GridLayout.LayoutParams) taskGrid.getChildAt(0).getLayoutParams();
+        int cardWidth = (availableWidth - 2 * (firstParams.leftMargin + firstParams.rightMargin)) / 2;
+        if (cardWidth <= 0) {
+            return;
+        }
+        for (int cardIndex = 0; cardIndex < taskGrid.getChildCount(); cardIndex++) {
+            View card = taskGrid.getChildAt(cardIndex);
+            GridLayout.LayoutParams params = (GridLayout.LayoutParams) card.getLayoutParams();
+            if (params.width != cardWidth) {
+                params.width = cardWidth;
+                card.setLayoutParams(params);
+            }
+        }
     }
 
     private void updateDeleteStyles(View view) {

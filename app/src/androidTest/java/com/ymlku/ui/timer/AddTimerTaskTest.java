@@ -484,6 +484,54 @@ public class AddTimerTaskTest {
         }
     }
 
+    @Test
+    public void singleTaskCardKeepsHalfGridWidth() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        TimerTaskStore store = new TimerTaskStore(context);
+        TimerTask task = new TimerTask("唯一任务", "", "", LocalDateTime.now().plusDays(1),
+                "adb devices");
+        store.addTask(task);
+        for (int demoIndex = 0; demoIndex < 6; demoIndex++) {
+            store.deleteTask("demo_" + demoIndex);
+        }
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View card = grid.getChildAt(0);
+                GridLayout.LayoutParams params = (GridLayout.LayoutParams) card.getLayoutParams();
+                int expectedWidth = (grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight()
+                        - 2 * (params.leftMargin + params.rightMargin)) / 2;
+                assertEquals(1, grid.getChildCount());
+                assertTrue(expectedWidth > 0);
+                assertEquals(expectedWidth, card.getWidth());
+                assertTrue(card.getRight() < grid.getWidth());
+            });
+            store.addTask(new TimerTask("待删除邻居", "", "", LocalDateTime.now().plusDays(1),
+                    "adb devices"));
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(2, grid.getChildCount());
+                assertTrue(Math.abs(grid.getChildAt(0).getWidth() - grid.getChildAt(1).getWidth()) <= 1);
+                assertTrue(grid.getChildAt(0).performLongClick());
+                assertTrue(grid.getChildAt(0).performClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(1, grid.getChildCount());
+                View card = grid.getChildAt(0);
+                GridLayout.LayoutParams params = (GridLayout.LayoutParams) card.getLayoutParams();
+                int expectedWidth = (grid.getWidth() - grid.getPaddingLeft() - grid.getPaddingRight()
+                        - 2 * (params.leftMargin + params.rightMargin)) / 2;
+                assertEquals(expectedWidth, card.getWidth());
+                assertEquals(task.title, ((TextView) card.findViewById(R.id.task_title))
+                        .getText().toString());
+            });
+        }
+    }
+
     private void tapView(MainActivity activity, View view) {
         int[] location = new int[2];
         view.getLocationOnScreen(location);

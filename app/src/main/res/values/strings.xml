@@ -4,6 +4,7 @@
     <string name="route_countdown">倒计时</string>
     <string name="route_settings">设置</string>
     <string name="timer_task_summary">%1$d 个任务 · 含 %2$d 个示例</string>
+    <string name="timer_task_summary_no_examples">%1$d 个任务</string>
     <string name="add_timer_task">添加定时任务</string>
     <string name="add_task">添加</string>
     <string name="edit_timer_task">修改定时任务</string>

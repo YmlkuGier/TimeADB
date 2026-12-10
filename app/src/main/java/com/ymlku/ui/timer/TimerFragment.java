@@ -83,39 +83,14 @@ public class TimerFragment extends Fragment {
     }
 
     private void renderTasks(View view) {
-
-        int[][] demoTasks = {
-                {R.string.task_network_title, R.string.task_network_subtitle,
-                        R.string.task_date_december_08, R.string.task_time_2300},
-                {R.string.task_app_title, R.string.task_app_subtitle,
-                        R.string.task_date_december_09, R.string.task_time_0800},
-                {R.string.task_log_title, R.string.task_log_subtitle,
-                        R.string.task_date_december_09, R.string.task_time_0930},
-                {R.string.task_battery_title, R.string.task_battery_subtitle,
-                        R.string.task_date_december_09, R.string.task_time_1200},
-                {R.string.task_brightness_title, R.string.task_brightness_subtitle,
-                        R.string.task_date_december_09, R.string.task_time_2030},
-                {R.string.task_service_title, R.string.task_service_subtitle,
-                        R.string.task_date_december_10, R.string.task_time_0300}
-        };
-        String[] demoCommands = {
-                "su -c 'svc wifi disable'",
-                "adb shell am start -a android.settings.SETTINGS",
-                "adb logcat -d",
-                "adb shell dumpsys battery",
-                "su -c 'settings put system screen_brightness 30'",
-                "su -c 'dumpsys activity services'"
-        };
         Map<String, TimerTask> examples = new LinkedHashMap<>();
         DateTimeFormatter demoDateFormat = DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm",
                 Locale.ROOT);
-        for (int taskIndex = 0; taskIndex < demoTasks.length; taskIndex++) {
-            int[] demo = demoTasks[taskIndex];
-            String taskId = "demo_" + taskIndex;
-            examples.put(taskId, new TimerTask(taskId, getString(demo[0]), getString(demo[1]), "",
-                    LocalDateTime.parse(getString(demo[2]) + " " + getString(demo[3]),
-                            demoDateFormat), demoCommands[taskIndex]));
-        }
+        examples.put("demo_0", new TimerTask("demo_0", getString(R.string.task_network_title),
+                getString(R.string.task_network_subtitle), "",
+                LocalDateTime.parse(getString(R.string.task_date_december_08) + " "
+                        + getString(R.string.task_time_2300), demoDateFormat),
+                "su -c 'svc wifi disable'"));
 
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
         taskGrid.removeAllViews();
@@ -134,7 +109,11 @@ public class TimerFragment extends Fragment {
             }
         }
         displayedTasks.addAll(examples.values());
+        int exampleCount = 0;
         for (TimerTask task : displayedTasks) {
+            if (task.id.startsWith("demo_")) {
+                exampleCount++;
+            }
             View card = inflater.inflate(R.layout.item_timer_task, taskGrid, false);
             card.setTag(task.id);
             ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
@@ -175,8 +154,9 @@ public class TimerFragment extends Fragment {
         updateDeleteStyles(view);
         sizeTaskCards(taskGrid);
         TextView summary = view.findViewById(R.id.task_summary);
-        summary.setText(getString(R.string.timer_task_summary,
-                displayedTasks.size(), examples.size()));
+        summary.setText(exampleCount == 0
+                ? getString(R.string.timer_task_summary_no_examples, displayedTasks.size())
+                : getString(R.string.timer_task_summary, displayedTasks.size(), exampleCount));
     }
 
     private void sizeTaskCards(GridLayout taskGrid) {

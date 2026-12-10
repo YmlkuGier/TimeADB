@@ -145,7 +145,9 @@ public class AddTimerTaskTest {
             scenario.recreate();
             scenario.onActivity(activity -> {
                 GridLayout taskGrid = activity.findViewById(R.id.task_grid);
-                assertEquals(7, taskGrid.getChildCount());
+                assertEquals(2, taskGrid.getChildCount());
+                assertEquals(activity.getString(R.string.timer_task_summary, 2, 1),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
                 assertEquals(title, ((TextView) taskGrid.getChildAt(0)
                         .findViewById(R.id.task_title)).getText().toString());
                 assertEquals(activity.getString(R.string.command_type_custom),
@@ -265,7 +267,7 @@ public class AddTimerTaskTest {
                 assertEquals(neighbor.id, tasks.get(1).id);
                 assertEquals(neighbor.command, tasks.get(1).command);
                 GridLayout grid = activity.findViewById(R.id.task_grid);
-                assertEquals(8, grid.getChildCount());
+                assertEquals(3, grid.getChildCount());
                 assertEquals(activity.getString(R.string.command_type_root),
                         ((TextView) grid.getChildAt(0).findViewById(R.id.task_command_type))
                                 .getText().toString());
@@ -318,7 +320,7 @@ public class AddTimerTaskTest {
             scenario.recreate();
             scenario.onActivity(activity -> {
                 GridLayout grid = activity.findViewById(R.id.task_grid);
-                assertEquals(6, grid.getChildCount());
+                assertEquals(1, grid.getChildCount());
                 assertEquals("修改示例", ((TextView) grid.getChildAt(0)
                         .findViewById(R.id.task_title)).getText().toString());
                 assertEquals(activity.getString(R.string.command_type_adb),
@@ -375,7 +377,7 @@ public class AddTimerTaskTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 GridLayout grid = activity.findViewById(R.id.task_grid);
-                assertEquals(7, grid.getChildCount());
+                assertEquals(2, grid.getChildCount());
                 assertEquals(View.GONE, grid.getChildAt(0)
                         .findViewById(R.id.delete_timer_task).getVisibility());
                 assertTrue(grid.getChildAt(0).performLongClick());
@@ -393,7 +395,7 @@ public class AddTimerTaskTest {
             assertEquals("", executions.output(task));
             assertFalse(executions.claim(task));
             scenario.recreate();
-            scenario.onActivity(activity -> assertEquals(6,
+            scenario.onActivity(activity -> assertEquals(1,
                     ((GridLayout) activity.findViewById(R.id.task_grid)).getChildCount()));
         }
     }
@@ -403,19 +405,34 @@ public class AddTimerTaskTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 GridLayout grid = activity.findViewById(R.id.task_grid);
-                assertEquals(6, grid.getChildCount());
+                assertEquals(1, grid.getChildCount());
+                assertEquals(activity.getString(R.string.timer_task_summary, 1, 1),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
                 assertTrue(grid.getChildAt(0).performLongClick());
                 assertEquals(View.VISIBLE, grid.getChildAt(0)
                         .findViewById(R.id.delete_timer_task).getVisibility());
                 assertTrue(grid.getChildAt(0).performClick());
+                assertEquals(0, grid.getChildCount());
+                assertEquals(activity.getString(R.string.timer_task_summary_no_examples, 0),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.recreate();
             scenario.onActivity(activity -> {
                 GridLayout grid = activity.findViewById(R.id.task_grid);
-                assertEquals(5, grid.getChildCount());
+                assertEquals(0, grid.getChildCount());
                 assertTrue(new TimerTaskStore(activity).loadDeletedExampleIds().contains("demo_0"));
-                assertEquals(activity.getString(R.string.timer_task_summary, 5, 5),
+                assertEquals(activity.getString(R.string.timer_task_summary_no_examples, 0),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
+            });
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            new TimerTaskStore(context).addTask(new TimerTask("普通任务", "", "",
+                    LocalDateTime.now().plusDays(1), "adb devices"));
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(1, grid.getChildCount());
+                assertEquals(activity.getString(R.string.timer_task_summary_no_examples, 1),
                         ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
             });
         }
@@ -449,7 +466,7 @@ public class AddTimerTaskTest {
                 tapView(activity, activity.findViewById(R.id.route_name));
                 assertEquals(View.VISIBLE, card.findViewById(R.id.task_content).getVisibility());
                 assertEquals(View.GONE, card.findViewById(R.id.delete_timer_task).getVisibility());
-                assertEquals(6, grid.getChildCount());
+                assertEquals(1, grid.getChildCount());
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
@@ -464,6 +481,9 @@ public class AddTimerTaskTest {
 
     @Test
     public void tappingAnotherCardOnlyDismissesDeleteModeAndSelectedCardTapDeletes() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        new TimerTaskStore(context).addTask(new TimerTask("邻居任务", "", "",
+                LocalDateTime.now().plusDays(1), "adb devices"));
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
@@ -472,7 +492,7 @@ public class AddTimerTaskTest {
                 tapView(activity, grid.getChildAt(1));
                 assertEquals(View.VISIBLE, grid.getChildAt(0)
                         .findViewById(R.id.task_content).getVisibility());
-                assertEquals(6, grid.getChildCount());
+                assertEquals(2, grid.getChildCount());
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
@@ -487,14 +507,18 @@ public class AddTimerTaskTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 GridLayout grid = activity.findViewById(R.id.task_grid);
-                assertEquals(5, grid.getChildCount());
-                assertTrue(new TimerTaskStore(activity).loadDeletedExampleIds().contains("demo_0"));
+                assertEquals(1, grid.getChildCount());
+                assertEquals("demo_0", grid.getChildAt(0).getTag());
+                assertTrue(new TimerTaskStore(activity).loadTasks().isEmpty());
             });
         }
     }
 
     @Test
     public void cardsInSameRowKeepEqualSizeWhenContentHeightsDiffer() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        new TimerTaskStore(context).addTask(new TimerTask("邻居任务", "", "",
+                LocalDateTime.now().plusDays(1), "adb devices"));
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 GridLayout grid = activity.findViewById(R.id.task_grid);
@@ -527,9 +551,7 @@ public class AddTimerTaskTest {
         TimerTask task = new TimerTask("唯一任务", "", "", LocalDateTime.now().plusDays(1),
                 "adb devices");
         store.addTask(task);
-        for (int demoIndex = 0; demoIndex < 6; demoIndex++) {
-            store.deleteTask("demo_" + demoIndex);
-        }
+        store.deleteTask("demo_0");
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {

@@ -82,7 +82,7 @@ public final class ShellCommandExecutor {
                 captured.write(buffer, 0, Math.min(count, remaining));
             }
         }
-        return new String(captured.toByteArray(), StandardCharsets.UTF_8)
+        return captured.toString(StandardCharsets.UTF_8.name())
                 + (truncated ? "\n[输出已截断]" : "");
     }
 }

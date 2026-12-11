@@ -49,8 +49,7 @@ public final class TimerTaskStore {
             try {
                 tasks.add(TimerTask.fromJson(savedTasks.getJSONObject(taskIndex)));
                 needsMigration |= !savedTasks.getJSONObject(taskIndex).has("id");
-            } catch (JSONException | DateTimeParseException exception) {
-                continue;
+            } catch (JSONException | DateTimeParseException ignored) {
             }
         }
         if (needsMigration) {

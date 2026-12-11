@@ -17,11 +17,11 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.color.MaterialColors;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -189,9 +189,8 @@ public class TimerFragment extends Fragment {
             card.findViewById(R.id.task_content).setVisibility(deleting ? View.INVISIBLE : View.VISIBLE);
             View deleteLabel = card.findViewById(R.id.delete_timer_task);
             deleteLabel.setVisibility(deleting ? View.VISIBLE : View.GONE);
-            card.setCardBackgroundColor(MaterialColors.getColor(card, deleting
-                    ? com.google.android.material.R.attr.colorErrorContainer
-                    : com.google.android.material.R.attr.colorSurfaceVariant));
+            card.setCardBackgroundColor(ContextCompat.getColor(card.getContext(), deleting
+                    ? R.color.timer_task_delete_background : R.color.timer_task_background));
             card.setContentDescription(deleting ? deleteLabel.getContentDescription() : null);
         }
     }

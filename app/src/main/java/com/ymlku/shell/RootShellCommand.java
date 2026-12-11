@@ -1,5 +1,6 @@
 package com.ymlku.shell;
 
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,7 +18,7 @@ public final class RootShellCommand {
         if (!matcher.matches()) {
             throw new IllegalArgumentException("仅支持 su -c <命令>，不支持交互式 su 或其他 su 参数");
         }
-        String shell = matcher.group(1).trim();
+        String shell = Objects.requireNonNull(matcher.group(1)).trim();
         if (shell.startsWith("\"") || shell.startsWith("'")) {
             shell = unwrap(shell);
         }

@@ -1,5 +1,6 @@
 package com.ymlku.shell;
 
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -14,11 +15,11 @@ public final class AdbShellCommand {
             throw new IllegalArgumentException("命令不能包含空字符");
         }
         Matcher matcher = COMMAND.matcher(TimerCommandType.normalize(command));
-        if (!matcher.matches() || matcher.group(1).trim().isEmpty()
-                || matcher.group(1).trim().startsWith("-")) {
+        if (!matcher.matches() || Objects.requireNonNull(matcher.group(1)).trim().isEmpty()
+                || Objects.requireNonNull(matcher.group(1)).trim().startsWith("-")) {
             throw new IllegalArgumentException("仅支持 adb shell <命令>，不支持电脑端命令或设备选择参数");
         }
-        String shell = matcher.group(1).trim();
+        String shell = Objects.requireNonNull(matcher.group(1)).trim();
         if (shell.length() >= 2 && ((shell.startsWith("\"") && shell.endsWith("\""))
                 || (shell.startsWith("'") && shell.endsWith("'")))) {
             char quote = shell.charAt(0);

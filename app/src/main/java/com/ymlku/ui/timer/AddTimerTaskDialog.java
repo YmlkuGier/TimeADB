@@ -6,8 +6,8 @@ import com.ymlku.data.model.TimerTask;
 
 import android.app.Dialog;
 import android.os.Bundle;
-import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -56,8 +56,10 @@ public class AddTimerTaskDialog extends DialogFragment {
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (getArguments() != null && getArguments().containsKey(EDIT_TASK)) {
-            editingTask = TimerTask.fromBundle(getArguments().getBundle(EDIT_TASK));
+        Bundle arguments = getArguments();
+        Bundle editTask = arguments == null ? null : arguments.getBundle(EDIT_TASK);
+        if (editTask != null) {
+            editingTask = TimerTask.fromBundle(editTask);
             selectedDate = editingTask.executionTime.toLocalDate();
             selectedTime = editingTask.executionTime.toLocalTime();
         }
@@ -72,8 +74,10 @@ public class AddTimerTaskDialog extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        formView = LayoutInflater.from(requireContext())
-                .inflate(R.layout.dialog_add_timer_task, null);
+        FrameLayout formContainer = new FrameLayout(requireContext());
+        formView = getLayoutInflater()
+                .inflate(R.layout.dialog_add_timer_task, formContainer, false);
+        formContainer.addView(formView);
         if (editingTask != null) {
             ((TextView) formView.findViewById(R.id.task_title_input)).setText(editingTask.title);
             ((TextView) formView.findViewById(R.id.task_subtitle_input)).setText(editingTask.subtitle);
@@ -95,7 +99,7 @@ public class AddTimerTaskDialog extends DialogFragment {
 
         return new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(editingTask == null ? R.string.add_timer_task : R.string.edit_timer_task)
-                .setView(formView)
+                .setView(formContainer)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(editingTask == null ? R.string.add_task : R.string.save_task, null)
                 .create();

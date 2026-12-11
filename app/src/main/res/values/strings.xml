@@ -1,3 +1,87 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">TimeADB</string>
+    <string name="route_timer">定时</string>
+    <string name="route_countdown">倒计时</string>
+    <string name="route_settings">设置</string>
+    <string name="timer_task_summary">%1$d 个任务 · 含 %2$d 个示例</string>
+    <string name="timer_task_summary_no_examples">%1$d 个任务</string>
+    <string name="add_timer_task">添加定时任务</string>
+    <string name="add_task">添加</string>
+    <string name="edit_timer_task">修改定时任务</string>
+    <string name="save_task">保存</string>
+    <string name="delete_task">删除</string>
+    <string name="delete_timer_task">删除任务：%1$s</string>
+    <string name="cancel">取消</string>
+    <string name="task_title_label">任务标题</string>
+    <string name="task_subtitle_label">任务副标题（可选）</string>
+    <string name="task_notes_label">任务备注（可选）</string>
+    <string name="task_execution_date">执行日期</string>
+    <string name="task_execution_time">执行时间</string>
+    <string name="task_command_label">执行的命令</string>
+    <string name="task_command_helper">支持 adb shell、su -c 或自定义 Shell 脚本；可输入多条命令、变量、循环和条件。Root 命令请先在设置页授权</string>
+    <string name="execution_channel">定时命令执行</string>
+    <string name="execution_result">%1$s\n%2$s</string>
+    <string name="execution_notification_title">正在执行定时任务</string>
+    <string name="execution_notification_text">正在执行设备命令</string>
+    <string name="execution_waiting">等待执行</string>
+    <string name="execution_need_permission">等待精确定时授权</string>
+    <string name="execution_running">执行中</string>
+    <string name="execution_success">执行成功</string>
+    <string name="execution_failed">执行失败 · 点击查看</string>
+    <string name="execution_missed">已错过执行时间</string>
+    <string name="execution_unscheduled">尚未调度</string>
+    <string name="execution_unsupported">仅保存 · 暂不支持执行</string>
+    <string name="execution_example">示例 · 不自动执行</string>
+    <string name="shizuku_section">Shizuku 命令权限</string>
+    <string name="shizuku_authorized">已连接并授权</string>
+    <string name="shizuku_needs_permission">已连接，尚未授权</string>
+    <string name="shizuku_offline">Shizuku 未启动或未安装</string>
+    <string name="authorize_shizuku">授权 Shizuku</string>
+    <string name="shizuku_start_first">请先安装并启动 Shizuku，再返回此页授权</string>
+    <string name="shizuku_update">请升级 Shizuku 至支持 API v11 或以上的版本</string>
+    <string name="shizuku_permission_denied">请在 Shizuku 的已授权应用管理中允许 TimeADB</string>
+    <string name="root_section">ROOT SHELL 权限</string>
+    <string name="root_not_checked">尚未检测。设备需已 Root，请先点击授权，并在 Root 管理器中持续允许 TimeADB</string>
+    <string name="root_checking">正在请求 Root 权限，请留意 Root 管理器的授权提示（最多等待 30 秒）</string>
+    <string name="root_authorized">上次检测：已获得 Root 权限。请在 Root 管理器中保持授权，以便后台执行</string>
+    <string name="root_permission_failed">未获得 Root 权限。请确认设备已 Root，并允许 TimeADB。\n%1$s</string>
+    <string name="authorize_root">授权并检测 Root</string>
+    <string name="exact_alarm_section">精确定时权限</string>
+    <string name="exact_alarm_authorized">已允许精确定时</string>
+    <string name="exact_alarm_needs_permission">请允许闹钟和提醒，任务才能按时触发</string>
+    <string name="authorize_exact_alarm">设置闹钟和提醒权限</string>
+    <string name="exact_alarm_unavailable">当前系统未提供闹钟权限设置入口</string>
+    <string name="notifications_authorized">执行通知：已允许</string>
+    <string name="notifications_optional">可选：允许通知以查看后台执行提示</string>
+    <string name="authorize_notifications">允许执行通知</string>
+    <string name="execution_help">支持普通设备 Shell 命令、多条命令、变量、循环、条件、管道和重定向，也可在脚本中使用多条 adb shell &lt;命令&gt;。自定义脚本通过 Shizuku 执行；脚本中的 adb 仅支持 adb shell，不支持电脑端 adb install、push、devices 或设备选择参数。\n\n每个任务只执行一次，最长执行 30 秒（包含等待 Root 授权）。未授权、拒绝授权或超时会记录失败，不自动重试。修改命令或执行时间后可重新调度。重启后恢复未来任务，已错过的任务不会补执行；使用 ADB 或自定义命令时需重新启动 Shizuku。系统强行停止应用后需重新打开。</string>
+    <string name="task_title_required">请输入任务标题</string>
+    <string name="task_date_required">请选择执行日期</string>
+    <string name="task_time_required">请选择执行时间</string>
+    <string name="task_command_required">请输入执行的命令</string>
+    <string name="task_time_must_be_future">请选择未来的执行日期和时间</string>
+    <string name="command_type_custom">自定义命令</string>
+    <string name="command_type_root">ROOT SHELL</string>
+    <string name="command_type_adb">ADB</string>
+    <string name="task_network_title">夜间网络管理</string>
+    <string name="task_network_subtitle">关闭 Wi-Fi，准备休息</string>
+    <string name="task_app_title" tools:keep="@string/task_app_title">启动应用</string>
+    <string name="task_app_subtitle" tools:keep="@string/task_app_subtitle">打开指定的应用程序</string>
+    <string name="task_log_title" tools:keep="@string/task_log_title">日志快照</string>
+    <string name="task_log_subtitle" tools:keep="@string/task_log_subtitle">导出设备运行日志</string>
+    <string name="task_battery_title" tools:keep="@string/task_battery_title">电量记录</string>
+    <string name="task_battery_subtitle" tools:keep="@string/task_battery_subtitle">获取电池状态与电量</string>
+    <string name="task_brightness_title" tools:keep="@string/task_brightness_title">调整亮度</string>
+    <string name="task_brightness_subtitle" tools:keep="@string/task_brightness_subtitle">调低屏幕亮度，适应夜间</string>
+    <string name="task_service_title" tools:keep="@string/task_service_title">服务检查</string>
+    <string name="task_service_subtitle" tools:keep="@string/task_service_subtitle">查看后台服务运行状态</string>
+    <string name="task_date_december_08">2026/12/08</string>
+    <string name="task_date_december_09" tools:keep="@string/task_date_december_09">2026/12/09</string>
+    <string name="task_date_december_10" tools:keep="@string/task_date_december_10">2026/12/10</string>
+    <string name="task_time_2300">23:00</string>
+    <string name="task_time_0800" tools:keep="@string/task_time_0800">08:00</string>
+    <string name="task_time_0930" tools:keep="@string/task_time_0930">09:30</string>
+    <string name="task_time_1200" tools:keep="@string/task_time_1200">12:00</string>
+    <string name="task_time_2030" tools:keep="@string/task_time_2030">20:30</string>
+    <string name="task_time_0300" tools:keep="@string/task_time_0300">03:00</string>
 </resources>

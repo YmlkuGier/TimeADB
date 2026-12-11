@@ -54,7 +54,7 @@
     <string name="notifications_authorized">执行通知：已允许</string>
     <string name="notifications_optional">可选：允许通知以查看后台执行提示</string>
     <string name="authorize_notifications">允许执行通知</string>
-    <string name="execution_help">使用方法：允许精确定时，然后添加未来时间的命令。\n\nADB：单条 adb shell &lt;命令&gt; 会显示为 ADB，并通过 Shizuku 在设备 Shell 中执行；开头或结尾的空行会忽略。\n\nROOT SHELL：单条 su -c &lt;命令&gt; 会直接请求 Root 执行。设备需已 Root，请先点击上方按钮并在 Root 管理器中持续允许 TimeADB；Root 执行独立于 Shizuku。\n\n自定义命令：支持普通设备 Shell 命令、多条命令、变量、循环、条件、管道和重定向，也可在脚本中使用多条 adb shell &lt;命令&gt;。自定义脚本通过 Shizuku 执行；脚本中的 adb 仅支持 adb shell，不支持电脑端 adb install、push、devices 或设备选择参数。\n\n每个任务只执行一次，最长执行 30 秒（包含等待 Root 授权）。未授权、拒绝授权或超时会记录失败，不自动重试。修改命令或执行时间后可重新调度。重启后恢复未来任务，已错过的任务不会补执行；使用 ADB 或自定义命令时需重新启动 Shizuku。系统强行停止应用后需重新打开。示例任务不自动执行。</string>
+    <string name="execution_help">支持普通设备 Shell 命令、多条命令、变量、循环、条件、管道和重定向，也可在脚本中使用多条 adb shell &lt;命令&gt;。自定义脚本通过 Shizuku 执行；脚本中的 adb 仅支持 adb shell，不支持电脑端 adb install、push、devices 或设备选择参数。\n\n每个任务只执行一次，最长执行 30 秒（包含等待 Root 授权）。未授权、拒绝授权或超时会记录失败，不自动重试。修改命令或执行时间后可重新调度。重启后恢复未来任务，已错过的任务不会补执行；使用 ADB 或自定义命令时需重新启动 Shizuku。系统强行停止应用后需重新打开。</string>
     <string name="task_title_required">请输入任务标题</string>
     <string name="task_date_required">请选择执行日期</string>
     <string name="task_time_required">请选择执行时间</string>

@@ -11,6 +11,14 @@
     <string name="countdown_example_duration">00:30:00</string>
     <string name="add_timer_task">添加定时任务</string>
     <string name="add_countdown_task">添加倒计时任务</string>
+    <string name="countdown_duration">倒计时时间</string>
+    <string name="countdown_hours">时</string>
+    <string name="countdown_minutes">分</string>
+    <string name="countdown_seconds">秒</string>
+    <string name="countdown_duration_invalid">请选择至少 1 秒的倒计时时间</string>
+    <string name="countdown_command_helper">可输入多行命令。当前仅保存任务，不会执行命令。</string>
+    <string name="countdown_saved">已保存 · 未启动</string>
+    <string name="countdown_save_failed">无法保存倒计时任务</string>
     <string name="add_task">添加</string>
     <string name="edit_timer_task">修改定时任务</string>
     <string name="save_task">保存</string>

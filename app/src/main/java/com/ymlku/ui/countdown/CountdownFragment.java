@@ -6,16 +6,19 @@ import com.ymlku.data.model.CountdownTask;
 import com.ymlku.shell.TimerCommandType;
 
 import android.os.Bundle;
+import android.graphics.Rect;
 import android.view.View;
 import android.widget.GridLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -25,7 +28,9 @@ import java.util.Set;
 public class CountdownFragment extends Fragment {
     private static final String EXAMPLE_TASK_ID = "demo_countdown_0";
     private static final String START_BUTTON_TASK_IDS = "start_button_task_ids";
+    private static final String DELETE_TASK_ID = "delete_task_id";
     private final Set<String> startButtonTaskIds = new HashSet<>();
+    private String deleteTaskId;
 
     public CountdownFragment() {
         super(R.layout.fragment_countdown);
@@ -35,6 +40,7 @@ public class CountdownFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         if (savedInstanceState != null) {
+            deleteTaskId = savedInstanceState.getString(DELETE_TASK_ID);
             ArrayList<String> savedTaskIds = savedInstanceState.getStringArrayList(START_BUTTON_TASK_IDS);
             if (savedTaskIds != null) {
                 startButtonTaskIds.clear();
@@ -47,6 +53,10 @@ public class CountdownFragment extends Fragment {
                 oldLeft, oldTop, oldRight, oldBottom) -> sizeTaskCards((GridLayout) changedView));
 
         view.findViewById(R.id.add_countdown_task).setOnClickListener(button -> {
+            if (deleteTaskId != null) {
+                clearDeleteMode();
+                return;
+            }
             if (getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG) == null) {
                 new AddCountdownTaskDialog().show(getChildFragmentManager(), AddCountdownTaskDialog.TAG);
             }
@@ -64,7 +74,9 @@ public class CountdownFragment extends Fragment {
     private void renderTasks(View view) {
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
         taskGrid.removeAllViews();
-        List<CountdownTask> tasks = new CountdownTaskStore(requireContext()).loadTasks();
+        CountdownTaskStore store = new CountdownTaskStore(requireContext());
+        List<CountdownTask> tasks = store.loadTasks();
+        boolean exampleDeleted = store.loadDeletedExampleIds().contains(EXAMPLE_TASK_ID);
         CountdownTask example = new CountdownTask(EXAMPLE_TASK_ID,
                 getString(R.string.task_network_title), getString(R.string.task_network_subtitle),
                 "", 1800, "su -c 'svc wifi disable'");
@@ -75,11 +87,15 @@ public class CountdownFragment extends Fragment {
                 addCard(taskGrid, task);
             }
         }
-        addCard(taskGrid, example);
+        if (!exampleDeleted) {
+            addCard(taskGrid, example);
+        }
+        updateDeleteStyles(view);
         sizeTaskCards(taskGrid);
         TextView summary = view.findViewById(R.id.task_summary);
-        summary.setText(getString(R.string.countdown_task_summary_with_examples,
-                taskGrid.getChildCount(), 1));
+        summary.setText(exampleDeleted
+                ? getString(R.string.countdown_task_summary, taskGrid.getChildCount())
+                : getString(R.string.countdown_task_summary_with_examples, taskGrid.getChildCount(), 1));
     }
 
     private void addCard(GridLayout grid, CountdownTask task) {
@@ -90,6 +106,8 @@ public class CountdownFragment extends Fragment {
         ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
         ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
         ((TextView) card.findViewById(R.id.task_duration)).setText(task.formattedDuration());
+        card.findViewById(R.id.delete_countdown_task)
+                .setContentDescription(getString(R.string.delete_countdown_task, task.title));
         MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
         startPause.setChecked(startButtonTaskIds.contains(task.id));
         updateStartPauseDescription(startPause);
@@ -101,13 +119,70 @@ public class CountdownFragment extends Fragment {
             }
             updateStartPauseDescription(button);
         });
+        card.setOnLongClickListener(pressedCard -> {
+            deleteTaskId = task.id;
+            updateDeleteStyles(requireView());
+            return true;
+        });
         card.setOnClickListener(clickedCard -> {
+            if (task.id.equals(deleteTaskId)) {
+                if (new CountdownTaskStore(requireContext()).deleteTask(task.id)) {
+                    startButtonTaskIds.remove(task.id);
+                    deleteTaskId = null;
+                    renderTasks(requireView());
+                }
+                return;
+            }
+            if (deleteTaskId != null) {
+                clearDeleteMode();
+                return;
+            }
             if (getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG) == null) {
                 AddCountdownTaskDialog.forTask(task)
                         .show(getChildFragmentManager(), AddCountdownTaskDialog.TAG);
             }
         });
         grid.addView(card);
+    }
+
+    private void updateDeleteStyles(View view) {
+        GridLayout grid = view.findViewById(R.id.task_grid);
+        for (int cardIndex = 0; cardIndex < grid.getChildCount(); cardIndex++) {
+            MaterialCardView card = (MaterialCardView) grid.getChildAt(cardIndex);
+            boolean deleting = card.getTag().equals(deleteTaskId);
+            card.findViewById(R.id.task_content).setVisibility(deleting ? View.INVISIBLE : View.VISIBLE);
+            View deleteLabel = card.findViewById(R.id.delete_countdown_task);
+            deleteLabel.setVisibility(deleting ? View.VISIBLE : View.GONE);
+            card.setCardBackgroundColor(ContextCompat.getColor(card.getContext(), deleting
+                    ? R.color.timer_task_delete_background : R.color.timer_task_background));
+            card.setContentDescription(deleting ? deleteLabel.getContentDescription() : null);
+        }
+    }
+
+    private void clearDeleteMode() {
+        deleteTaskId = null;
+        View view = getView();
+        if (view != null) {
+            updateDeleteStyles(view);
+        }
+    }
+
+    public boolean dismissDeleteModeOutside(float screenX, float screenY) {
+        View view = getView();
+        if (deleteTaskId == null || view == null) {
+            return false;
+        }
+        GridLayout grid = view.findViewById(R.id.task_grid);
+        Rect bounds = new Rect();
+        for (int cardIndex = 0; cardIndex < grid.getChildCount(); cardIndex++) {
+            View card = grid.getChildAt(cardIndex);
+            if (deleteTaskId.equals(card.getTag()) && card.getGlobalVisibleRect(bounds)
+                    && bounds.contains((int) screenX, (int) screenY)) {
+                return false;
+            }
+        }
+        clearDeleteMode();
+        return true;
     }
 
     private void updateStartPauseDescription(MaterialButton button) {
@@ -120,6 +195,7 @@ public class CountdownFragment extends Fragment {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
+        outState.putString(DELETE_TASK_ID, deleteTaskId);
         outState.putStringArrayList(START_BUTTON_TASK_IDS, new ArrayList<>(startButtonTaskIds));
     }
 

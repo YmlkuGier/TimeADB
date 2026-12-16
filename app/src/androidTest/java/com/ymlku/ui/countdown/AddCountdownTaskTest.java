@@ -10,6 +10,8 @@ import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.GridLayout;
 import android.widget.NumberPicker;
@@ -305,5 +307,190 @@ public class AddCountdownTaskTest {
 
     private String text(AlertDialog dialog, int inputId) {
         return ((TextView) dialog.findViewById(inputId)).getText().toString();
+    }
+
+    @Test
+    public void longPressKeepsTaskUntilSelectedCardIsTappedAndDeletionSurvivesRecreation() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore store = new CountdownTaskStore(context);
+        CountdownTask kept = new CountdownTask("保留任务", "副标题", "备注", 90, "echo keep");
+        CountdownTask removed = new CountdownTask("删除任务", "", "", 60, "echo remove");
+        assertTrue(store.addTask(kept));
+        assertTrue(store.addTask(removed));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View card = grid.getChildAt(0);
+                ((MaterialButton) card.findViewById(R.id.countdown_start_pause)).performClick();
+                assertTrue(card.performLongClick());
+                assertEquals(2, store.loadTasks().size());
+                assertEquals(View.INVISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertEquals(View.VISIBLE, card.findViewById(R.id.delete_countdown_task).getVisibility());
+                assertFalse(card.findViewById(R.id.countdown_start_pause).isShown());
+                assertFalse(card.findViewById(R.id.countdown_reset).isShown());
+                assertEquals(activity.getString(R.string.delete_countdown_task, removed.title),
+                        card.getContentDescription());
+                tapView(activity, card);
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            assertEquals(1, store.loadTasks().size());
+            assertEquals(kept.id, store.loadTasks().get(0).id);
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(2, grid.getChildCount());
+                assertEquals(kept.id, grid.getChildAt(0).getTag());
+                assertFalse(((MaterialButton) grid.getChildAt(0)
+                        .findViewById(R.id.countdown_start_pause)).isChecked());
+                assertEquals(activity.getString(R.string.countdown_task_summary_with_examples, 2, 1),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
+            });
+        }
+    }
+
+    @Test
+    public void deletedExampleStaysHiddenWithEmptyAndNonemptyTaskLists() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertTrue(grid.getChildAt(0).performLongClick());
+                assertTrue(grid.getChildAt(0).performClick());
+                assertEquals(0, grid.getChildCount());
+                assertEquals(activity.getString(R.string.countdown_task_summary, 0),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
+                assertTrue(new CountdownTaskStore(activity).loadDeletedExampleIds()
+                        .contains("demo_countdown_0"));
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                assertEquals(0, ((GridLayout) activity.findViewById(R.id.task_grid)).getChildCount());
+                assertTrue(new CountdownTaskStore(activity).addTask(
+                        new CountdownTask("普通任务", "", "", 60, "echo hello")));
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(1, grid.getChildCount());
+                assertEquals(activity.getString(R.string.countdown_task_summary, 1),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
+            });
+        }
+    }
+
+    @Test
+    public void editedExampleIsRemovedFromStorageAsWellAsBuiltInCards() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore store = new CountdownTaskStore(context);
+        assertTrue(store.updateTask(new CountdownTask("demo_countdown_0", "修改示例", "", "",
+                120, "echo edited")));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertTrue(card.performLongClick());
+                assertTrue(card.performClick());
+                assertTrue(store.loadTasks().isEmpty());
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> assertEquals(0,
+                    ((GridLayout) activity.findViewById(R.id.task_grid)).getChildCount()));
+        }
+    }
+
+    @Test
+    public void deleteModeKeepsCardSizeAndSurvivesRecreationWhileOutsideTapRestoresButtons() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            int[] size = new int[2];
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                size[0] = card.getWidth();
+                size[1] = card.getHeight();
+                assertTrue(size[0] > 0);
+                assertTrue(size[1] > 0);
+                ((MaterialButton) card.findViewById(R.id.countdown_start_pause)).performClick();
+                assertTrue(card.performLongClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertEquals(size[0], card.getWidth());
+                assertEquals(size[1], card.getHeight());
+                View label = card.findViewById(R.id.delete_countdown_task);
+                assertEquals(card.getWidth(), label.getWidth());
+                assertEquals(card.getHeight(), label.getHeight());
+            });
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertEquals(View.INVISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertEquals(View.VISIBLE, card.findViewById(R.id.delete_countdown_task).getVisibility());
+                tapView(activity, activity.findViewById(R.id.route_name));
+                assertEquals(View.VISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertEquals(View.GONE, card.findViewById(R.id.delete_countdown_task).getVisibility());
+                assertTrue(card.findViewById(R.id.countdown_reset).isShown());
+                assertTrue(((MaterialButton) card.findViewById(R.id.countdown_start_pause)).isChecked());
+                assertEquals(size[0], card.getWidth());
+                assertEquals(size[1], card.getHeight());
+            });
+        }
+    }
+
+    @Test
+    public void outsideTapOnlyDismissesDeleteModeWithoutEditingAddingOrTogglingButtons() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTrue(new CountdownTaskStore(context).addTask(
+                new CountdownTask("邻居任务", "", "", 60, "echo hello")));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View card = grid.getChildAt(0);
+                assertTrue(card.performLongClick());
+                tapView(activity, grid.getChildAt(1));
+                assertEquals(View.VISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertTrue(card.performLongClick());
+                tapView(activity, grid.getChildAt(1).findViewById(R.id.countdown_start_pause));
+                assertFalse(((MaterialButton) grid.getChildAt(1)
+                        .findViewById(R.id.countdown_start_pause)).isChecked());
+                assertTrue(card.performLongClick());
+                tapView(activity, activity.findViewById(R.id.add_countdown_task));
+                assertEquals(View.VISIBLE, card.findViewById(R.id.task_content).getVisibility());
+                assertEquals(2, grid.getChildCount());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                Fragment page = activity.getSupportFragmentManager().findFragmentById(R.id.page_container);
+                assertNull(page.getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG));
+                assertEquals(1, new CountdownTaskStore(activity).loadTasks().size());
+            });
+        }
+    }
+
+    private void openCountdown(ActivityScenario<MainActivity> scenario) {
+        scenario.onActivity(activity -> activity.findViewById(R.id.navigation_countdown).performClick());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    private void tapView(MainActivity activity, View view) {
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        long downTime = SystemClock.uptimeMillis();
+        float screenX = location[0] + view.getWidth() / 2f;
+        float screenY = location[1] + view.getHeight() / 2f;
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,
+                screenX, screenY, 0);
+        MotionEvent up = MotionEvent.obtain(downTime, downTime + 50, MotionEvent.ACTION_UP,
+                screenX, screenY, 0);
+        try {
+            activity.dispatchTouchEvent(down);
+            activity.dispatchTouchEvent(up);
+        } finally {
+            down.recycle();
+            up.recycle();
+        }
     }
 }

@@ -10,11 +10,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class CountdownTaskStore {
     public static final String PREFERENCES_NAME = "countdown_tasks";
     private static final String TASKS = "tasks";
+    private static final String DELETED_EXAMPLES = "deleted_examples";
     private static final Object LOCK = new Object();
 
     private final SharedPreferences preferences;
@@ -49,6 +52,37 @@ public final class CountdownTaskStore {
 
     public boolean updateTask(CountdownTask task) {
         return saveTask(task, true);
+    }
+
+    public Set<String> loadDeletedExampleIds() {
+        synchronized (LOCK) {
+            return new HashSet<>(preferences.getStringSet(DELETED_EXAMPLES, new HashSet<>()));
+        }
+    }
+
+    public boolean deleteTask(String taskId) {
+        synchronized (LOCK) {
+            try {
+                JSONArray savedTasks = new JSONArray(preferences.getString(TASKS, "[]"));
+                JSONArray remainingTasks = new JSONArray();
+                for (int index = 0; index < savedTasks.length(); index++) {
+                    JSONObject task = savedTasks.optJSONObject(index);
+                    if (task == null || !taskId.equals(task.optString("id"))) {
+                        remainingTasks.put(savedTasks.get(index));
+                    }
+                }
+                SharedPreferences.Editor editor = preferences.edit();
+                if (taskId.startsWith("demo_countdown_")) {
+                    Set<String> deletedExamples = loadDeletedExampleIds();
+                    deletedExamples.add(taskId);
+                    editor.putStringSet(DELETED_EXAMPLES, deletedExamples);
+                }
+                editor.putString(TASKS, remainingTasks.toString()).apply();
+                return true;
+            } catch (JSONException exception) {
+                return false;
+            }
+        }
     }
 
     private boolean saveTask(CountdownTask task, boolean update) {

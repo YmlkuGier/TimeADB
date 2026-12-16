@@ -1,5 +1,7 @@
 package com.ymlku.data.model;
 
+import android.os.Bundle;
+
 import java.util.Locale;
 import java.util.UUID;
 
@@ -34,6 +36,24 @@ public final class CountdownTask {
             throw new IllegalArgumentException("Invalid countdown duration");
         }
         return hours * 3600L + minutes * 60L + seconds;
+    }
+
+    public Bundle toBundle() {
+        Bundle result = new Bundle();
+        result.putString("id", id);
+        result.putString("title", title);
+        result.putString("subtitle", subtitle);
+        result.putString("notes", notes);
+        result.putLong("duration_seconds", durationSeconds);
+        result.putString("command", command);
+        return result;
+    }
+
+    public static CountdownTask fromBundle(Bundle result) {
+        return new CountdownTask(result.getString("id", UUID.randomUUID().toString()),
+                result.getString("title", ""), result.getString("subtitle", ""),
+                result.getString("notes", ""), result.getLong("duration_seconds"),
+                result.getString("command", ""));
     }
 
     public String formattedDuration() {

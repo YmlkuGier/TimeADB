@@ -60,6 +60,10 @@ public class MainActivity extends AppCompatActivity {
             Fragment current = getSupportFragmentManager().findFragmentById(R.id.page_container);
             dismissingDeleteMode = current instanceof TimerFragment
                     && ((TimerFragment) current).dismissDeleteModeOutside(event.getRawX(), event.getRawY());
+            if (current instanceof CountdownFragment) {
+                dismissingDeleteMode = ((CountdownFragment) current)
+                        .dismissDeleteModeOutside(event.getRawX(), event.getRawY());
+            }
         }
         if (dismissingDeleteMode) {
             if (event.getActionMasked() == MotionEvent.ACTION_UP

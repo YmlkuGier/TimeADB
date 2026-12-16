@@ -1,10 +1,15 @@
 package com.ymlku.ui.countdown;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.GridLayout;
 import android.widget.NumberPicker;
@@ -20,6 +25,7 @@ import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
 import com.ymlku.data.model.CountdownTask;
 import com.ymlku.ui.main.MainActivity;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.After;
@@ -229,6 +235,72 @@ public class AddCountdownTaskTest {
             assertTrue(grid.getChildAt(index).performClick());
         });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    @Test
+    public void startPauseButtonChangesAppearanceIndependentlyAndSurvivesRefresh() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTask task = new CountdownTask("按钮测试", "", "", 60, "echo hello");
+        assertTrue(new CountdownTaskStore(context).addTask(task));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> activity.findViewById(R.id.navigation_countdown).performClick());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                MaterialButton button = grid.getChildAt(0).findViewById(R.id.countdown_start_pause);
+                MaterialButton exampleButton = grid.getChildAt(1).findViewById(R.id.countdown_start_pause);
+                assertFalse(button.isChecked());
+                assertFalse(exampleButton.isChecked());
+                assertEquals(activity.getString(R.string.countdown_start), button.getContentDescription());
+                Drawable initialIcon = button.getIcon().getCurrent();
+                int initialColor = button.getBackgroundTintList().getColorForState(
+                        button.getDrawableState(), 0);
+
+                button.performClick();
+                assertTrue(button.isChecked());
+                assertFalse(exampleButton.isChecked());
+                assertEquals(activity.getString(R.string.countdown_pause), button.getContentDescription());
+                assertNotSame(initialIcon, button.getIcon().getCurrent());
+                assertNotEquals(initialColor, button.getBackgroundTintList().getColorForState(
+                        button.getDrawableState(), 0));
+
+                button.performClick();
+                assertFalse(button.isChecked());
+                assertEquals(activity.getString(R.string.countdown_start), button.getContentDescription());
+                assertEquals(initialColor, button.getBackgroundTintList().getColorForState(
+                        button.getDrawableState(), 0));
+                button.performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                Fragment page = activity.getSupportFragmentManager().findFragmentById(R.id.page_container);
+                assertNull(page.getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG));
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertTrue(grid.getChildAt(0).performClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("修改标题");
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertTrue(((MaterialButton) grid.getChildAt(0)
+                        .findViewById(R.id.countdown_start_pause)).isChecked());
+            });
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                MaterialButton button = grid.getChildAt(0).findViewById(R.id.countdown_start_pause);
+                assertTrue(button.isChecked());
+                assertEquals(activity.getString(R.string.countdown_pause), button.getContentDescription());
+                assertFalse(((MaterialButton) grid.getChildAt(1)
+                        .findViewById(R.id.countdown_start_pause)).isChecked());
+                CountdownTask saved = new CountdownTaskStore(activity).loadTasks().get(0);
+                assertEquals(task.durationSeconds, saved.durationSeconds);
+                assertEquals(task.command, saved.command);
+            });
+        }
     }
 
     private String text(AlertDialog dialog, int inputId) {

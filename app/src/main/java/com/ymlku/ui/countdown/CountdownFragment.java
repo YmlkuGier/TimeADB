@@ -15,10 +15,17 @@ import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.button.MaterialButton;
+
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class CountdownFragment extends Fragment {
     private static final String EXAMPLE_TASK_ID = "demo_countdown_0";
+    private static final String START_BUTTON_TASK_IDS = "start_button_task_ids";
+    private final Set<String> startButtonTaskIds = new HashSet<>();
 
     public CountdownFragment() {
         super(R.layout.fragment_countdown);
@@ -27,6 +34,13 @@ public class CountdownFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        if (savedInstanceState != null) {
+            ArrayList<String> savedTaskIds = savedInstanceState.getStringArrayList(START_BUTTON_TASK_IDS);
+            if (savedTaskIds != null) {
+                startButtonTaskIds.clear();
+                startButtonTaskIds.addAll(savedTaskIds);
+            }
+        }
         ViewCompat.setAccessibilityHeading(view.findViewById(R.id.route_name), true);
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
         taskGrid.addOnLayoutChangeListener((changedView, left, top, right, bottom,
@@ -77,6 +91,17 @@ public class CountdownFragment extends Fragment {
         ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
         ((TextView) card.findViewById(R.id.task_duration)).setText(task.formattedDuration());
         ((TextView) card.findViewById(R.id.task_execution_status)).setText(status);
+        MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
+        startPause.setChecked(startButtonTaskIds.contains(task.id));
+        updateStartPauseDescription(startPause);
+        startPause.addOnCheckedChangeListener((button, checked) -> {
+            if (checked) {
+                startButtonTaskIds.add(task.id);
+            } else {
+                startButtonTaskIds.remove(task.id);
+            }
+            updateStartPauseDescription(button);
+        });
         card.setOnClickListener(clickedCard -> {
             if (getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG) == null) {
                 AddCountdownTaskDialog.forTask(task)
@@ -84,6 +109,19 @@ public class CountdownFragment extends Fragment {
             }
         });
         grid.addView(card);
+    }
+
+    private void updateStartPauseDescription(MaterialButton button) {
+        String description = getString(button.isChecked()
+                ? R.string.countdown_pause : R.string.countdown_start);
+        button.setContentDescription(description);
+        button.setTooltipText(description);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putStringArrayList(START_BUTTON_TASK_IDS, new ArrayList<>(startButtonTaskIds));
     }
 
     private void sizeTaskCards(GridLayout taskGrid) {

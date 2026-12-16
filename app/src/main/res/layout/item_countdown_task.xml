@@ -79,6 +79,44 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             tools:text="@string/execution_example" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/countdown_start_pause"
+                style="@style/Widget.Material3.Button.IconButton.Filled"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:checkable="true"
+                android:contentDescription="@string/countdown_start"
+                android:minWidth="0dp"
+                android:saveEnabled="false"
+                android:tooltipText="@string/countdown_start"
+                app:backgroundTint="@color/countdown_start_pause_background"
+                app:icon="@drawable/ic_countdown_start_pause"
+                app:iconGravity="textStart"
+                app:iconTint="@color/countdown_start_pause_icon" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/countdown_reset"
+                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/countdown_reset"
+                android:minWidth="0dp"
+                android:tooltipText="@string/countdown_reset"
+                app:icon="@drawable/ic_reset"
+                app:iconGravity="textStart" />
+
+        </LinearLayout>
+
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

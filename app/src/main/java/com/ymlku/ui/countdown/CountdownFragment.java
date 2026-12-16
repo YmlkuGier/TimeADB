@@ -72,17 +72,17 @@ public class CountdownFragment extends Fragment {
             if (EXAMPLE_TASK_ID.equals(task.id)) {
                 example = task;
             } else {
-                addCard(taskGrid, task, R.string.countdown_saved);
+                addCard(taskGrid, task);
             }
         }
-        addCard(taskGrid, example, R.string.execution_example);
+        addCard(taskGrid, example);
         sizeTaskCards(taskGrid);
         TextView summary = view.findViewById(R.id.task_summary);
         summary.setText(getString(R.string.countdown_task_summary_with_examples,
                 taskGrid.getChildCount(), 1));
     }
 
-    private void addCard(GridLayout grid, CountdownTask task, int status) {
+    private void addCard(GridLayout grid, CountdownTask task) {
         View card = getLayoutInflater().inflate(R.layout.item_countdown_task, grid, false);
         card.setTag(task.id);
         ((TextView) card.findViewById(R.id.task_command_type))
@@ -90,7 +90,6 @@ public class CountdownFragment extends Fragment {
         ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
         ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
         ((TextView) card.findViewById(R.id.task_duration)).setText(task.formattedDuration());
-        ((TextView) card.findViewById(R.id.task_execution_status)).setText(status);
         MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
         startPause.setChecked(startButtonTaskIds.contains(task.id));
         updateStartPauseDescription(startPause);

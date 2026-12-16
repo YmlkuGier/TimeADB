@@ -25,14 +25,37 @@ import java.util.Objects;
 public class AddCountdownTaskDialog extends DialogFragment {
     static final String TAG = "add_countdown_task";
     static final String RESULT_KEY = "countdown_task_added";
+    static final String UPDATE_RESULT_KEY = "countdown_task_updated";
     private static final String DURATION_SECONDS = "duration_seconds";
+    private static final String EDIT_TASK = "edit_task";
+    private CountdownTask editingTask;
+
+    static AddCountdownTaskDialog forTask(CountdownTask task) {
+        AddCountdownTaskDialog dialog = new AddCountdownTaskDialog();
+        Bundle arguments = new Bundle();
+        arguments.putBundle(EDIT_TASK, task.toBundle());
+        dialog.setArguments(arguments);
+        return dialog;
+    }
 
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         FrameLayout container = new FrameLayout(requireContext());
         getLayoutInflater().inflate(R.layout.dialog_add_countdown_task, container, true);
-        long duration = savedInstanceState == null ? 0 : savedInstanceState.getLong(DURATION_SECONDS);
+        Bundle arguments = getArguments();
+        Bundle editTask = arguments == null ? null : arguments.getBundle(EDIT_TASK);
+        if (editTask != null) {
+            editingTask = CountdownTask.fromBundle(editTask);
+            ((TextView) container.findViewById(R.id.task_title_input)).setText(editingTask.title);
+            ((TextView) container.findViewById(R.id.task_subtitle_input)).setText(editingTask.subtitle);
+            ((TextView) container.findViewById(R.id.task_notes_input)).setText(editingTask.notes);
+            ((TextView) container.findViewById(R.id.task_command_input)).setText(editingTask.command);
+        }
+        long duration = editingTask == null ? 0 : editingTask.durationSeconds;
+        if (savedInstanceState != null) {
+            duration = savedInstanceState.getLong(DURATION_SECONDS, duration);
+        }
         View error = container.findViewById(R.id.task_duration_error);
         NumberPicker.OnValueChangeListener clearError = (picker, previous, current) ->
                 error.setVisibility(View.GONE);
@@ -43,10 +66,10 @@ public class AddCountdownTaskDialog extends DialogFragment {
         configurePicker(container.findViewById(R.id.task_seconds_picker),
                 59, (int) (duration % 60), true, clearError);
         return new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.add_countdown_task)
+                .setTitle(editingTask == null ? R.string.add_countdown_task : R.string.edit_countdown_task)
                 .setView(container)
                 .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.add_task, null)
+                .setPositiveButton(editingTask == null ? R.string.add_task : R.string.save_task, null)
                 .create();
     }
 
@@ -99,14 +122,20 @@ public class AddCountdownTaskDialog extends DialogFragment {
             return;
         }
 
-        CountdownTask task = new CountdownTask(title, readText(dialog, R.id.task_subtitle_input),
-                readText(dialog, R.id.task_notes_input), durationSeconds, command);
-        if (!new CountdownTaskStore(requireContext()).addTask(task)) {
+        String subtitle = readText(dialog, R.id.task_subtitle_input);
+        String notes = readText(dialog, R.id.task_notes_input);
+        CountdownTask task = editingTask == null
+                ? new CountdownTask(title, subtitle, notes, durationSeconds, command)
+                : new CountdownTask(editingTask.id, title, subtitle, notes, durationSeconds, command);
+        CountdownTaskStore store = new CountdownTaskStore(requireContext());
+        boolean saved = editingTask == null ? store.addTask(task) : store.updateTask(task);
+        if (!saved) {
             Toast.makeText(requireContext(), R.string.countdown_save_failed, Toast.LENGTH_SHORT).show();
             return;
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-        getParentFragmentManager().setFragmentResult(RESULT_KEY, Bundle.EMPTY);
+        getParentFragmentManager().setFragmentResult(
+                editingTask == null ? RESULT_KEY : UPDATE_RESULT_KEY, Bundle.EMPTY);
         dismiss();
     }
 

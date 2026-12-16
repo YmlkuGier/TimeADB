@@ -18,6 +18,8 @@ import androidx.fragment.app.Fragment;
 import java.util.List;
 
 public class CountdownFragment extends Fragment {
+    private static final String EXAMPLE_TASK_ID = "demo_countdown_0";
+
     public CountdownFragment() {
         super(R.layout.fragment_countdown);
     }
@@ -40,6 +42,8 @@ public class CountdownFragment extends Fragment {
                     renderTasks(view);
                     view.findViewById(R.id.countdown_task_scroll).scrollTo(0, 0);
                 });
+        getChildFragmentManager().setFragmentResultListener(AddCountdownTaskDialog.UPDATE_RESULT_KEY,
+                getViewLifecycleOwner(), (key, result) -> renderTasks(view));
         renderTasks(view);
     }
 
@@ -47,33 +51,39 @@ public class CountdownFragment extends Fragment {
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
         taskGrid.removeAllViews();
         List<CountdownTask> tasks = new CountdownTaskStore(requireContext()).loadTasks();
+        CountdownTask example = new CountdownTask(EXAMPLE_TASK_ID,
+                getString(R.string.task_network_title), getString(R.string.task_network_subtitle),
+                "", 1800, "su -c 'svc wifi disable'");
         for (CountdownTask task : tasks) {
-            View card = addCard(taskGrid, task.title, task.subtitle, task.formattedDuration(),
-                    TimerCommandType.fromCommand(task.command).labelResId(), R.string.countdown_saved);
-            card.setTag(task.id);
+            if (EXAMPLE_TASK_ID.equals(task.id)) {
+                example = task;
+            } else {
+                addCard(taskGrid, task, R.string.countdown_saved);
+            }
         }
-        addCard(taskGrid, getString(R.string.task_network_title),
-                getString(R.string.task_network_subtitle), getString(R.string.countdown_example_duration),
-                R.string.command_type_root, R.string.execution_example);
+        addCard(taskGrid, example, R.string.execution_example);
         sizeTaskCards(taskGrid);
         TextView summary = view.findViewById(R.id.task_summary);
-        int exampleCount = taskGrid.getChildCount() - tasks.size();
-        summary.setText(exampleCount == 0
-                ? getString(R.string.countdown_task_summary, tasks.size())
-                : getString(R.string.countdown_task_summary_with_examples,
-                        taskGrid.getChildCount(), exampleCount));
+        summary.setText(getString(R.string.countdown_task_summary_with_examples,
+                taskGrid.getChildCount(), 1));
     }
 
-    private View addCard(GridLayout grid, String title, String subtitle, String duration,
-            int commandType, int status) {
+    private void addCard(GridLayout grid, CountdownTask task, int status) {
         View card = getLayoutInflater().inflate(R.layout.item_countdown_task, grid, false);
-        ((TextView) card.findViewById(R.id.task_command_type)).setText(commandType);
-        ((TextView) card.findViewById(R.id.task_title)).setText(title);
-        ((TextView) card.findViewById(R.id.task_subtitle)).setText(subtitle);
-        ((TextView) card.findViewById(R.id.task_duration)).setText(duration);
+        card.setTag(task.id);
+        ((TextView) card.findViewById(R.id.task_command_type))
+                .setText(TimerCommandType.fromCommand(task.command).labelResId());
+        ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
+        ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
+        ((TextView) card.findViewById(R.id.task_duration)).setText(task.formattedDuration());
         ((TextView) card.findViewById(R.id.task_execution_status)).setText(status);
+        card.setOnClickListener(clickedCard -> {
+            if (getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG) == null) {
+                AddCountdownTaskDialog.forTask(task)
+                        .show(getChildFragmentManager(), AddCountdownTaskDialog.TAG);
+            }
+        });
         grid.addView(card);
-        return card;
     }
 
     private void sizeTaskCards(GridLayout taskGrid) {

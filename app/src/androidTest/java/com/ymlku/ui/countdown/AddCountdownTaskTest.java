@@ -1,9 +1,11 @@
 package com.ymlku.ui.countdown;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.view.View;
 import android.widget.GridLayout;
 import android.widget.NumberPicker;
 import android.widget.TextView;
@@ -18,6 +20,7 @@ import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
 import com.ymlku.data.model.CountdownTask;
 import com.ymlku.ui.main.MainActivity;
+import com.google.android.material.textfield.TextInputLayout;
 
 import org.junit.After;
 import org.junit.Before;
@@ -98,5 +101,137 @@ public class AddCountdownTaskTest {
         AddCountdownTaskDialog form = (AddCountdownTaskDialog) page.getChildFragmentManager()
                 .findFragmentByTag(AddCountdownTaskDialog.TAG);
         return (AlertDialog) form.requireDialog();
+    }
+
+    @Test
+    public void editingTaskPreservesIdentityOrderAndDraftAcrossRecreation() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTask original = new CountdownTask("原任务", "原副标题", "原备注", 90309,
+                "  adb shell echo original\n");
+        CountdownTask other = new CountdownTask("其他任务", "", "", 60, "echo other");
+        CountdownTaskStore store = new CountdownTaskStore(context);
+        assertTrue(store.addTask(original));
+        assertTrue(store.addTask(other));
+        String command = "  echo edited\necho second\n";
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 1);
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                assertEquals(activity.getString(R.string.save_task),
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
+                assertEquals(original.title, text(dialog, R.id.task_title_input));
+                assertEquals(original.subtitle, text(dialog, R.id.task_subtitle_input));
+                assertEquals(original.notes, text(dialog, R.id.task_notes_input));
+                assertEquals(original.command, text(dialog, R.id.task_command_input));
+                assertEquals(25, ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).getValue());
+                assertEquals(5, ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).getValue());
+                assertEquals(9, ((NumberPicker) dialog.findViewById(R.id.task_seconds_picker)).getValue());
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("修改任务");
+                ((TextView) dialog.findViewById(R.id.task_subtitle_input)).setText("");
+                ((TextView) dialog.findViewById(R.id.task_notes_input)).setText("修改备注");
+                ((TextView) dialog.findViewById(R.id.task_command_input)).setText(command);
+                ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).setValue(99);
+            });
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                assertEquals("修改任务", text(dialog, R.id.task_title_input));
+                assertEquals("", text(dialog, R.id.task_subtitle_input));
+                assertEquals("修改备注", text(dialog, R.id.task_notes_input));
+                assertEquals(command, text(dialog, R.id.task_command_input));
+                assertEquals(99, ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).getValue());
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                List<CountdownTask> tasks = new CountdownTaskStore(activity).loadTasks();
+                assertEquals(2, tasks.size());
+                assertEquals(other.id, tasks.get(0).id);
+                CountdownTask edited = tasks.get(1);
+                assertEquals(original.id, edited.id);
+                assertEquals("修改任务", edited.title);
+                assertEquals("", edited.subtitle);
+                assertEquals("修改备注", edited.notes);
+                assertEquals(command, edited.command);
+                assertEquals(356709L, edited.durationSeconds);
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(3, grid.getChildCount());
+                assertEquals("修改任务", ((TextView) grid.getChildAt(1)
+                        .findViewById(R.id.task_title)).getText().toString());
+            });
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> assertEquals("修改任务",
+                    new CountdownTaskStore(activity).loadTasks().get(1).title));
+        }
+    }
+
+    @Test
+    public void invalidEditAndCancelKeepOriginalTask() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTask original = new CountdownTask("原任务", "", "", 60, "echo original");
+        assertTrue(new CountdownTaskStore(context).addTask(original));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("");
+                ((TextView) dialog.findViewById(R.id.task_command_input)).setText("");
+                ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).setValue(0);
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertTrue(dialog.isShowing());
+                assertNotNull(((TextInputLayout) dialog.findViewById(R.id.task_title_layout)).getError());
+                assertNotNull(((TextInputLayout) dialog.findViewById(R.id.task_command_layout)).getError());
+                assertEquals(View.VISIBLE, dialog.findViewById(R.id.task_duration_error).getVisibility());
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                CountdownTask saved = new CountdownTaskStore(activity).loadTasks().get(0);
+                assertEquals(original.id, saved.id);
+                assertEquals(original.title, saved.title);
+                assertEquals(original.command, saved.command);
+                assertEquals(original.durationSeconds, saved.durationSeconds);
+            });
+        }
+    }
+
+    @Test
+    public void editingExampleReplacesItsCardAndSurvivesRecreation() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                assertEquals("su -c 'svc wifi disable'", text(dialog, R.id.task_command_input));
+                ((TextView) dialog.findViewById(R.id.task_title_input)).setText("修改示例");
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            });
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertEquals(1, grid.getChildCount());
+                assertEquals("修改示例", ((TextView) grid.getChildAt(0)
+                        .findViewById(R.id.task_title)).getText().toString());
+                assertEquals(activity.getString(R.string.countdown_task_summary_with_examples, 1, 1),
+                        ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
+                assertTrue(grid.getChildAt(0).performClick());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                currentDialog(activity).getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                assertEquals(1, new CountdownTaskStore(activity).loadTasks().size());
+            });
+        }
+    }
+
+    private void openCard(ActivityScenario<MainActivity> scenario, int index) {
+        scenario.onActivity(activity -> activity.findViewById(R.id.navigation_countdown).performClick());
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(activity -> {
+            GridLayout grid = activity.findViewById(R.id.task_grid);
+            assertTrue(grid.getChildAt(index).performClick());
+        });
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    private String text(AlertDialog dialog, int inputId) {
+        return ((TextView) dialog.findViewById(inputId)).getText().toString();
     }
 }

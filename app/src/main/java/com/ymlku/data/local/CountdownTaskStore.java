@@ -44,16 +44,34 @@ public final class CountdownTaskStore {
     }
 
     public boolean addTask(CountdownTask task) {
+        return saveTask(task, false);
+    }
+
+    public boolean updateTask(CountdownTask task) {
+        return saveTask(task, true);
+    }
+
+    private boolean saveTask(CountdownTask task, boolean update) {
         synchronized (LOCK) {
             try {
                 JSONArray savedTasks = new JSONArray(preferences.getString(TASKS, "[]"));
-                savedTasks.put(new JSONObject()
+                JSONObject savedTask = new JSONObject()
                         .put("id", task.id)
                         .put("title", task.title)
                         .put("subtitle", task.subtitle)
                         .put("notes", task.notes)
                         .put("duration_seconds", task.durationSeconds)
-                        .put("command", task.command));
+                        .put("command", task.command);
+                int taskIndex = savedTasks.length();
+                if (update) {
+                    for (int index = 0; index < savedTasks.length(); index++) {
+                        if (task.id.equals(savedTasks.getJSONObject(index).optString("id"))) {
+                            taskIndex = index;
+                            break;
+                        }
+                    }
+                }
+                savedTasks.put(taskIndex, savedTask);
                 preferences.edit().putString(TASKS, savedTasks.toString()).apply();
                 return true;
             } catch (JSONException exception) {

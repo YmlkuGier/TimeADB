@@ -36,7 +36,7 @@ public final class ShizukuShellClient {
         Shizuku.addBinderReceivedListenerSticky(listener);
         try {
             if (!binderReady.await(8, TimeUnit.SECONDS) || !isAuthorized()) {
-                throw new IOException("Shizuku 未启动或未授权，请在设置页授权后重新设置执行时间");
+                throw new IOException("Shizuku 未启动或未授权，请在设置页授权后重新启动任务");
             }
         } finally {
             Shizuku.removeBinderReceivedListener(listener);

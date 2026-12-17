@@ -4,6 +4,8 @@ import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
 import com.ymlku.data.model.CountdownState;
 import com.ymlku.data.model.CountdownTask;
+import com.ymlku.data.local.CountdownExecutionStore;
+import com.ymlku.scheduler.CountdownTaskScheduler;
 import com.ymlku.shell.TimerCommandType;
 
 import android.graphics.Rect;
@@ -14,6 +16,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.GridLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -32,7 +35,7 @@ import java.util.Map;
 public class CountdownFragment extends Fragment {
     private static final String EXAMPLE_TASK_ID = "demo_countdown_0";
     private static final String DELETE_TASK_ID = "delete_task_id";
-    private final Map<String, CountdownState> countdownStates = new HashMap<>();
+    private final Map<String, CountdownTask> displayedTasks = new HashMap<>();
     private final Handler countdownHandler = new Handler(Looper.getMainLooper());
     private final Runnable countdownTick = this::updateCountdowns;
     private String deleteTaskId;
@@ -74,7 +77,7 @@ public class CountdownFragment extends Fragment {
     private void renderTasks(View view) {
         GridLayout taskGrid = view.findViewById(R.id.task_grid);
         taskGrid.removeAllViews();
-        countdownStates.clear();
+        displayedTasks.clear();
         CountdownTaskStore store = new CountdownTaskStore(requireContext());
         List<CountdownTask> tasks = store.loadTasks();
         boolean exampleDeleted = store.loadDeletedExampleIds().contains(EXAMPLE_TASK_ID);
@@ -107,7 +110,7 @@ public class CountdownFragment extends Fragment {
                 .setText(TimerCommandType.fromCommand(task.command).labelResId());
         ((TextView) card.findViewById(R.id.task_title)).setText(task.title);
         ((TextView) card.findViewById(R.id.task_subtitle)).setText(task.subtitle);
-        countdownStates.put(task.id, new CountdownTaskStore(requireContext()).loadState(task));
+        displayedTasks.put(task.id, task);
         card.findViewById(R.id.delete_countdown_task)
                 .setContentDescription(getString(R.string.delete_countdown_task, task.title));
         MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
@@ -117,9 +120,17 @@ public class CountdownFragment extends Fragment {
                 updateCountdowns();
                 return;
             }
-            CountdownState state = countdownStates.get(task.id);
-            long now = SystemClock.elapsedRealtime();
-            saveCountdownState(task.id, state.isRunning() ? state.pause(now) : state.start(now));
+            CountdownState state = new CountdownTaskStore(requireContext()).loadState(task);
+            CountdownTaskScheduler scheduler = new CountdownTaskScheduler(requireContext());
+            if (state.isRunning()) {
+                scheduler.pause(task);
+            } else if (!scheduler.start(task)) {
+                Toast.makeText(requireContext(), R.string.countdown_start_failed,
+                        Toast.LENGTH_LONG).show();
+            } else if (!scheduler.hasExactAlarmPermission()) {
+                Toast.makeText(requireContext(), R.string.countdown_alarm_permission_help,
+                        Toast.LENGTH_LONG).show();
+            }
             updateCountdowns();
         });
         card.findViewById(R.id.countdown_reset).setOnClickListener(button -> {
@@ -127,7 +138,7 @@ public class CountdownFragment extends Fragment {
                 clearDeleteMode();
                 return;
             }
-            saveCountdownState(task.id, countdownStates.get(task.id).reset());
+            new CountdownTaskScheduler(requireContext()).reset(task);
             updateCountdowns();
         });
         card.setOnLongClickListener(pressedCard -> {
@@ -155,11 +166,6 @@ public class CountdownFragment extends Fragment {
         grid.addView(card);
     }
 
-    private void saveCountdownState(String taskId, CountdownState state) {
-        countdownStates.put(taskId, state);
-        new CountdownTaskStore(requireContext()).saveState(taskId, state);
-    }
-
     private void updateCountdowns() {
         countdownHandler.removeCallbacks(countdownTick);
         View view = getView();
@@ -167,16 +173,18 @@ public class CountdownFragment extends Fragment {
             return;
         }
         long now = SystemClock.elapsedRealtime();
+        CountdownTaskStore tasks = new CountdownTaskStore(requireContext());
+        CountdownExecutionStore executions = new CountdownExecutionStore(requireContext());
         boolean running = false;
         long nextUpdateDelay = 1000;
         GridLayout grid = view.findViewById(R.id.task_grid);
         for (int cardIndex = 0; cardIndex < grid.getChildCount(); cardIndex++) {
             View card = grid.getChildAt(cardIndex);
             String taskId = (String) card.getTag();
-            CountdownState state = countdownStates.get(taskId);
-            if (state.isRunning() && state.remainingMillisAt(now) == 0) {
-                state = state.pause(now);
-                saveCountdownState(taskId, state);
+            CountdownState state = tasks.loadState(displayedTasks.get(taskId));
+            if (getViewLifecycleOwner().getLifecycle().getCurrentState()
+                    .isAtLeast(Lifecycle.State.RESUMED)) {
+                new CountdownTaskScheduler(requireContext()).dispatchIfDue(taskId);
             }
             TextView duration = card.findViewById(R.id.task_duration);
             String remaining = state.formattedRemaining(now);
@@ -185,6 +193,9 @@ public class CountdownFragment extends Fragment {
             }
             MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
             startPause.setChecked(state.isRunning());
+            boolean executing = CountdownExecutionStore.RUNNING.equals(executions.status(taskId));
+            startPause.setEnabled(!executing);
+            card.findViewById(R.id.countdown_reset).setEnabled(!executing);
             updateStartPauseDescription(startPause);
             if (state.isRunning()) {
                 running = true;
@@ -192,6 +203,7 @@ public class CountdownFragment extends Fragment {
                 nextUpdateDelay = Math.min(nextUpdateDelay,
                         millisUntilNextSecond == 0 ? 1000 : millisUntilNextSecond);
             }
+            running |= executing || CountdownExecutionStore.WAITING.equals(executions.status(taskId));
         }
         if (running && getViewLifecycleOwner().getLifecycle().getCurrentState()
                 .isAtLeast(Lifecycle.State.STARTED)) {
@@ -206,6 +218,13 @@ public class CountdownFragment extends Fragment {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        new CountdownTaskScheduler(requireContext()).restore();
+        updateCountdowns();
+    }
+
+    @Override
     public void onStop() {
         countdownHandler.removeCallbacks(countdownTick);
         super.onStop();
@@ -214,7 +233,7 @@ public class CountdownFragment extends Fragment {
     @Override
     public void onDestroyView() {
         countdownHandler.removeCallbacks(countdownTick);
-        countdownStates.clear();
+        displayedTasks.clear();
         super.onDestroyView();
     }
 

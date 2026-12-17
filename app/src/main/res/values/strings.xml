@@ -16,7 +16,7 @@
     <string name="countdown_minutes">分</string>
     <string name="countdown_seconds">秒</string>
     <string name="countdown_duration_invalid">请选择至少 1 秒的倒计时时间</string>
-    <string name="countdown_command_helper">可输入多行命令。当前仅保存任务，不会执行命令。</string>
+    <string name="countdown_command_helper">可输入多行命令。倒计时结束后暂不执行命令。</string>
     <string name="countdown_start">开始倒计时</string>
     <string name="countdown_pause">暂停倒计时</string>
     <string name="countdown_reset">重置倒计时</string>

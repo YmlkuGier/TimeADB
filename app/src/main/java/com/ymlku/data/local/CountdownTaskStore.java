@@ -1,9 +1,12 @@
 package com.ymlku.data.local;
 
+import com.ymlku.data.model.CountdownState;
 import com.ymlku.data.model.CountdownTask;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
+import android.provider.Settings;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -18,12 +21,15 @@ public final class CountdownTaskStore {
     public static final String PREFERENCES_NAME = "countdown_tasks";
     private static final String TASKS = "tasks";
     private static final String DELETED_EXAMPLES = "deleted_examples";
+    private static final String STATE_PREFIX = "state_";
     private static final Object LOCK = new Object();
 
     private final SharedPreferences preferences;
+    private final Context context;
 
     public CountdownTaskStore(Context context) {
-        preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
+        this.context = context.getApplicationContext();
+        preferences = this.context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
     }
 
     public List<CountdownTask> loadTasks() {
@@ -54,6 +60,46 @@ public final class CountdownTaskStore {
         return saveTask(task, true);
     }
 
+    public CountdownState loadState(CountdownTask task) {
+        synchronized (LOCK) {
+            int bootCount = Settings.Global.getInt(context.getContentResolver(),
+                    Settings.Global.BOOT_COUNT, 0);
+            String savedState = preferences.getString(STATE_PREFIX + task.id, null);
+            if (savedState != null) {
+                try {
+                    JSONObject json = new JSONObject(savedState);
+                    CountdownState state = new CountdownState(json.getLong("duration_seconds"),
+                            json.getLong("remaining_millis"), json.getLong("started_at_elapsed_millis"),
+                            json.getInt("boot_count"));
+                    CountdownState restored = state.restore(task.durationSeconds,
+                            SystemClock.elapsedRealtime(), bootCount);
+                    if (restored != state) {
+                        saveState(task.id, restored);
+                    }
+                    return restored;
+                } catch (JSONException | IllegalArgumentException ignored) {
+                    preferences.edit().remove(STATE_PREFIX + task.id).apply();
+                }
+            }
+            return CountdownState.initial(task.durationSeconds, bootCount);
+        }
+    }
+
+    public void saveState(String taskId, CountdownState state) {
+        synchronized (LOCK) {
+            try {
+                JSONObject savedState = new JSONObject()
+                        .put("duration_seconds", state.durationSeconds)
+                        .put("remaining_millis", state.remainingMillis)
+                        .put("started_at_elapsed_millis", state.startedAtElapsedMillis)
+                        .put("boot_count", state.bootCount);
+                preferences.edit().putString(STATE_PREFIX + taskId, savedState.toString()).apply();
+            } catch (JSONException exception) {
+                throw new IllegalStateException("Unable to serialize countdown state", exception);
+            }
+        }
+    }
+
     public Set<String> loadDeletedExampleIds() {
         synchronized (LOCK) {
             return new HashSet<>(preferences.getStringSet(DELETED_EXAMPLES, new HashSet<>()));
@@ -77,7 +123,8 @@ public final class CountdownTaskStore {
                     deletedExamples.add(taskId);
                     editor.putStringSet(DELETED_EXAMPLES, deletedExamples);
                 }
-                editor.putString(TASKS, remainingTasks.toString()).apply();
+                editor.remove(STATE_PREFIX + taskId)
+                        .putString(TASKS, remainingTasks.toString()).apply();
                 return true;
             } catch (JSONException exception) {
                 return false;
@@ -106,7 +153,18 @@ public final class CountdownTaskStore {
                     }
                 }
                 savedTasks.put(taskIndex, savedTask);
-                preferences.edit().putString(TASKS, savedTasks.toString()).apply();
+                SharedPreferences.Editor editor = preferences.edit();
+                String savedState = preferences.getString(STATE_PREFIX + task.id, null);
+                if (savedState != null) {
+                    try {
+                        if (new JSONObject(savedState).getLong("duration_seconds") != task.durationSeconds) {
+                            editor.remove(STATE_PREFIX + task.id);
+                        }
+                    } catch (JSONException ignored) {
+                        editor.remove(STATE_PREFIX + task.id);
+                    }
+                }
+                editor.putString(TASKS, savedTasks.toString()).apply();
                 return true;
             } catch (JSONException exception) {
                 return false;

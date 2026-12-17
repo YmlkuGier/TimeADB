@@ -2,9 +2,12 @@ package com.ymlku.ui.countdown;
 
 import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
+import com.ymlku.data.local.CountdownExecutionStore;
 import com.ymlku.data.model.CountdownTask;
 
 import android.app.Dialog;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -29,6 +32,9 @@ public class AddCountdownTaskDialog extends DialogFragment {
     private static final String DURATION_SECONDS = "duration_seconds";
     private static final String EDIT_TASK = "edit_task";
     private CountdownTask editingTask;
+    private SharedPreferences executionPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener executionListener =
+            (preferences, key) -> updateExecutionOutput();
 
     static AddCountdownTaskDialog forTask(CountdownTask task) {
         AddCountdownTaskDialog dialog = new AddCountdownTaskDialog();
@@ -104,6 +110,34 @@ public class AddCountdownTaskDialog extends DialogFragment {
         super.onStart();
         AlertDialog dialog = (AlertDialog) requireDialog();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> submitTask(dialog));
+        executionPreferences = requireContext().getSharedPreferences(
+                CountdownTaskStore.PREFERENCES_NAME, Context.MODE_PRIVATE);
+        executionPreferences.registerOnSharedPreferenceChangeListener(executionListener);
+        updateExecutionOutput();
+    }
+
+    private void updateExecutionOutput() {
+        Dialog dialog = getDialog();
+        if (dialog == null || editingTask == null) {
+            return;
+        }
+        CountdownExecutionStore executions = new CountdownExecutionStore(requireContext());
+        TextView output = dialog.findViewById(R.id.countdown_execution_output);
+        String status = executions.status(editingTask.id);
+        output.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!status.isEmpty()) {
+            output.setText(getString(R.string.execution_result,
+                    getString(executions.label(editingTask.id)), executions.output(editingTask.id)));
+        }
+    }
+
+    @Override
+    public void onStop() {
+        if (executionPreferences != null) {
+            executionPreferences.unregisterOnSharedPreferenceChangeListener(executionListener);
+        }
+        executionPreferences = null;
+        super.onStop();
     }
 
     private void submitTask(AlertDialog dialog) {

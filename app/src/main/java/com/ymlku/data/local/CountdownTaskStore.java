@@ -2,6 +2,7 @@ package com.ymlku.data.local;
 
 import com.ymlku.data.model.CountdownState;
 import com.ymlku.data.model.CountdownTask;
+import com.ymlku.scheduler.CountdownTaskScheduler;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -22,7 +23,7 @@ public final class CountdownTaskStore {
     private static final String TASKS = "tasks";
     private static final String DELETED_EXAMPLES = "deleted_examples";
     private static final String STATE_PREFIX = "state_";
-    private static final Object LOCK = new Object();
+    public static final Object LOCK = new Object();
 
     private final SharedPreferences preferences;
     private final Context context;
@@ -52,12 +53,39 @@ public final class CountdownTaskStore {
         return tasks;
     }
 
+    public CountdownTask findTask(String taskId) {
+        for (CountdownTask task : loadTasks()) {
+            if (task.id.equals(taskId)) {
+                return task;
+            }
+        }
+        return null;
+    }
+
     public boolean addTask(CountdownTask task) {
         return saveTask(task, false);
     }
 
     public boolean updateTask(CountdownTask task) {
-        return saveTask(task, true);
+        synchronized (LOCK) {
+            CountdownTask previous = null;
+            for (CountdownTask saved : loadTasks()) {
+                if (task.id.equals(saved.id)) {
+                    previous = saved;
+                    break;
+                }
+            }
+            boolean saved = saveTask(task, true);
+            if (saved && previous != null) {
+                if (previous.durationSeconds != task.durationSeconds) {
+                    new CountdownTaskScheduler(context).cancelAndInvalidate(task.id);
+                    preferences.edit().remove(STATE_PREFIX + task.id).apply();
+                } else if (!previous.command.equals(task.command)) {
+                    new CountdownTaskScheduler(context).rescheduleAfterCommandChange(task);
+                }
+            }
+            return saved;
+        }
     }
 
     public CountdownState loadState(CountdownTask task) {
@@ -117,6 +145,7 @@ public final class CountdownTaskStore {
                         remainingTasks.put(savedTasks.get(index));
                     }
                 }
+                new CountdownTaskScheduler(context).cancelAndInvalidate(taskId);
                 SharedPreferences.Editor editor = preferences.edit();
                 if (taskId.startsWith("demo_countdown_")) {
                     Set<String> deletedExamples = loadDeletedExampleIds();
@@ -124,6 +153,7 @@ public final class CountdownTaskStore {
                     editor.putStringSet(DELETED_EXAMPLES, deletedExamples);
                 }
                 editor.remove(STATE_PREFIX + taskId)
+                        .remove("execution_" + taskId)
                         .putString(TASKS, remainingTasks.toString()).apply();
                 return true;
             } catch (JSONException exception) {

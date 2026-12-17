@@ -16,6 +16,7 @@ import androidx.fragment.app.Fragment;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.ymlku.scheduler.TimerTaskScheduler;
+import com.ymlku.scheduler.CountdownTaskScheduler;
 import com.ymlku.ui.countdown.CountdownFragment;
 import com.ymlku.ui.settings.SettingsFragment;
 import com.ymlku.ui.timer.TimerFragment;
@@ -105,6 +106,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         new TimerTaskScheduler(this).restore(false);
+        new CountdownTaskScheduler(this).restore();
     }
 
     @Override

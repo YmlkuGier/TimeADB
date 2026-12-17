@@ -30,6 +30,9 @@
             android:name=".receiver.TimerAlarmReceiver"
             android:exported="false" />
         <receiver
+            android:name=".receiver.CountdownAlarmReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".receiver.TimerRestoreReceiver"
             android:exported="false">
             <intent-filter>
@@ -42,6 +45,10 @@
         </receiver>
         <service
             android:name=".service.TimerExecutionService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+        <service
+            android:name=".service.CountdownExecutionService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
         <activity

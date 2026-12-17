@@ -25,8 +25,10 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
+import com.ymlku.data.local.CountdownExecutionStore;
 import com.ymlku.data.model.CountdownState;
 import com.ymlku.data.model.CountdownTask;
+import com.ymlku.scheduler.CountdownTaskScheduler;
 import com.ymlku.ui.main.MainActivity;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
@@ -44,6 +46,9 @@ public class AddCountdownTaskTest {
     @After
     public void clearCountdownTasks() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        for (CountdownTask task : new CountdownTaskStore(context).loadTasks()) {
+            new CountdownTaskScheduler(context).cancelAndInvalidate(task.id);
+        }
         assertTrue(context.getSharedPreferences(CountdownTaskStore.PREFERENCES_NAME,
                 Context.MODE_PRIVATE).edit().clear().commit());
     }
@@ -586,6 +591,7 @@ public class AddCountdownTaskTest {
                 card.findViewById(R.id.countdown_start_pause).performClick();
             });
             SystemClock.sleep(1500);
+            waitForCountdownExecution(task.id);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
@@ -632,5 +638,19 @@ public class AddCountdownTaskTest {
             down.recycle();
             up.recycle();
         }
+    }
+
+    private void waitForCountdownExecution(String taskId) {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownExecutionStore executions = new CountdownExecutionStore(context);
+        long deadline = SystemClock.elapsedRealtime() + 25000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            String status = executions.status(taskId);
+            if (CountdownExecutionStore.SUCCESS.equals(status) || CountdownExecutionStore.FAILED.equals(status)) {
+                return;
+            }
+            SystemClock.sleep(50);
+        }
+        throw new AssertionError("Countdown command did not finish");
     }
 }

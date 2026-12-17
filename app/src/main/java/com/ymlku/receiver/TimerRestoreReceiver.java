@@ -1,6 +1,7 @@
 package com.ymlku.receiver;
 
 import com.ymlku.scheduler.TimerTaskScheduler;
+import com.ymlku.scheduler.CountdownTaskScheduler;
 
 import android.app.AlarmManager;
 import android.content.BroadcastReceiver;
@@ -27,6 +28,7 @@ public class TimerRestoreReceiver extends BroadcastReceiver {
         WORKER.execute(() -> {
             try {
                 new TimerTaskScheduler(context).restore(Intent.ACTION_BOOT_COMPLETED.equals(action));
+                new CountdownTaskScheduler(context).restore();
             } finally {
                 result.finish();
             }

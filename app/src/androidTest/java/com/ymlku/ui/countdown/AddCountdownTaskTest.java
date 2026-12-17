@@ -25,6 +25,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
+import com.ymlku.data.model.CountdownState;
 import com.ymlku.data.model.CountdownTask;
 import com.ymlku.ui.main.MainActivity;
 import com.google.android.material.button.MaterialButton;
@@ -473,6 +474,145 @@ public class AddCountdownTaskTest {
     private void openCountdown(ActivityScenario<MainActivity> scenario) {
         scenario.onActivity(activity -> activity.findViewById(R.id.navigation_countdown).performClick());
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    @Test
+    public void buttonsCountDownPauseResumeAndResetWithoutOpeningEditForm() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore store = new CountdownTaskStore(context);
+        CountdownTask task = new CountdownTask("实际倒计时", "", "", 60, "echo hello");
+        assertTrue(store.addTask(task));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                card.findViewById(R.id.countdown_start_pause).performClick();
+                assertTrue(store.loadState(task).isRunning());
+            });
+            SystemClock.sleep(1200);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            long[] pausedMillis = new long[1];
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View card = grid.getChildAt(0);
+                assertNotEquals("00:01:00", ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                card.findViewById(R.id.countdown_start_pause).performClick();
+                CountdownState paused = store.loadState(task);
+                assertFalse(paused.isRunning());
+                pausedMillis[0] = paused.remainingMillis;
+                assertTrue(pausedMillis[0] < 59000);
+                assertTrue(pausedMillis[0] > 0);
+                assertEquals("00:30:00", ((TextView) grid.getChildAt(1)
+                        .findViewById(R.id.task_duration)).getText().toString());
+            });
+            SystemClock.sleep(200);
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertEquals(pausedMillis[0], store.loadState(task).remainingMillis);
+                card.findViewById(R.id.countdown_start_pause).performClick();
+                assertTrue(store.loadState(task).isRunning());
+                assertEquals(pausedMillis[0], store.loadState(task).remainingMillis);
+                card.findViewById(R.id.countdown_reset).performClick();
+                assertFalse(store.loadState(task).isRunning());
+                assertEquals(60000, store.loadState(task).remainingMillis);
+                assertEquals("00:01:00", ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                assertFalse(((MaterialButton) card.findViewById(R.id.countdown_start_pause)).isChecked());
+                Fragment page = activity.getSupportFragmentManager().findFragmentById(R.id.page_container);
+                assertNull(page.getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG));
+            });
+        }
+    }
+
+    @Test
+    public void switchingPagesAndRecreatingActivityKeepElapsedProgressAndDurationEditResetsIt() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore store = new CountdownTaskStore(context);
+        CountdownTask task = new CountdownTask("后台倒计时", "", "", 60, "echo hello");
+        assertTrue(store.addTask(task));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                card.findViewById(R.id.countdown_start_pause).performClick();
+                activity.findViewById(R.id.navigation_timer).performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            SystemClock.sleep(1200);
+            openCountdown(scenario);
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            String[] restoredDisplay = new String[1];
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertTrue(((MaterialButton) card.findViewById(R.id.countdown_start_pause)).isChecked());
+                restoredDisplay[0] = ((TextView) card.findViewById(R.id.task_duration)).getText().toString();
+                assertNotEquals("00:01:00", restoredDisplay[0]);
+                assertTrue(store.loadState(task).remainingMillisAt(SystemClock.elapsedRealtime()) < 59000);
+            });
+            SystemClock.sleep(1200);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertNotEquals(restoredDisplay[0], ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                card.performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).setValue(2);
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertEquals("00:02:00", ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                assertFalse(((MaterialButton) card.findViewById(R.id.countdown_start_pause)).isChecked());
+                assertFalse(store.loadState(store.loadTasks().get(0)).isRunning());
+            });
+        }
+    }
+
+    @Test
+    public void reachingZeroStopsAndStartOrResetCanBeginAgain() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore store = new CountdownTaskStore(context);
+        CountdownTask task = new CountdownTask("归零任务", "", "", 1, "echo hello");
+        assertTrue(store.addTask(task));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                card.findViewById(R.id.countdown_start_pause).performClick();
+            });
+            SystemClock.sleep(1500);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
+                assertEquals("00:00:00", ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                assertFalse(startPause.isChecked());
+                assertEquals(activity.getString(R.string.countdown_start), startPause.getContentDescription());
+                assertFalse(store.loadState(task).isRunning());
+                assertEquals(0, store.loadState(task).remainingMillis);
+                startPause.performClick();
+                assertTrue(startPause.isChecked());
+                assertEquals("00:00:01", ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                card.findViewById(R.id.countdown_reset).performClick();
+                assertFalse(startPause.isChecked());
+                assertEquals(1000, store.loadState(task).remainingMillis);
+            });
+            scenario.recreate();
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertEquals("00:00:01", ((TextView) card.findViewById(R.id.task_duration))
+                        .getText().toString());
+                assertFalse(((MaterialButton) card.findViewById(R.id.countdown_start_pause)).isChecked());
+            });
+        }
     }
 
     private void tapView(MainActivity activity, View view) {

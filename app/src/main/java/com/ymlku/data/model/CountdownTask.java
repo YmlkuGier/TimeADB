@@ -57,7 +57,11 @@ public final class CountdownTask {
     }
 
     public String formattedDuration() {
+        return formatDuration(durationSeconds);
+    }
+
+    public static String formatDuration(long seconds) {
         return String.format(Locale.ROOT, "%02d:%02d:%02d",
-                durationSeconds / 3600, durationSeconds / 60 % 60, durationSeconds % 60);
+                seconds / 3600, seconds / 60 % 60, seconds % 60);
     }
 }

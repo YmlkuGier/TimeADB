@@ -18,6 +18,7 @@ import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -26,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.ymlku.R;
 import com.ymlku.data.local.CountdownTaskStore;
 import com.ymlku.data.local.CountdownExecutionStore;
+import com.ymlku.data.model.CountdownRun;
 import com.ymlku.data.model.CountdownState;
 import com.ymlku.data.model.CountdownTask;
 import com.ymlku.scheduler.CountdownTaskScheduler;
@@ -491,8 +493,10 @@ public class AddCountdownTaskTest {
             openCountdown(scenario);
             scenario.onActivity(activity -> {
                 View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
+                assertIndicatorColor(card, R.color.countdown_execution_indicator_yellow);
                 card.findViewById(R.id.countdown_start_pause).performClick();
                 assertTrue(store.loadState(task).isRunning());
+                assertIndicatorColor(card, R.color.countdown_execution_indicator_green);
             });
             SystemClock.sleep(1200);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -505,6 +509,7 @@ public class AddCountdownTaskTest {
                 card.findViewById(R.id.countdown_start_pause).performClick();
                 CountdownState paused = store.loadState(task);
                 assertFalse(paused.isRunning());
+                assertIndicatorColor(card, R.color.countdown_execution_indicator_yellow);
                 pausedMillis[0] = paused.remainingMillis;
                 assertTrue(pausedMillis[0] < 59000);
                 assertTrue(pausedMillis[0] > 0);
@@ -517,9 +522,11 @@ public class AddCountdownTaskTest {
                 assertEquals(pausedMillis[0], store.loadState(task).remainingMillis);
                 card.findViewById(R.id.countdown_start_pause).performClick();
                 assertTrue(store.loadState(task).isRunning());
+                assertIndicatorColor(card, R.color.countdown_execution_indicator_green);
                 assertEquals(pausedMillis[0], store.loadState(task).remainingMillis);
                 card.findViewById(R.id.countdown_reset).performClick();
                 assertFalse(store.loadState(task).isRunning());
+                assertIndicatorColor(card, R.color.countdown_execution_indicator_yellow);
                 assertEquals(60000, store.loadState(task).remainingMillis);
                 assertEquals("00:01:00", ((TextView) card.findViewById(R.id.task_duration))
                         .getText().toString());
@@ -528,6 +535,62 @@ public class AddCountdownTaskTest {
                 assertNull(page.getChildFragmentManager().findFragmentByTag(AddCountdownTaskDialog.TAG));
             });
         }
+    }
+
+    @Test
+    public void executionResultsUpdateIndicatorsAndSurviveRecreationUntilReset() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore tasks = new CountdownTaskStore(context);
+        CountdownExecutionStore executions = new CountdownExecutionStore(context);
+        CountdownTask succeeded = new CountdownTask("成功任务", "", "", 60, "echo success");
+        CountdownTask failed = new CountdownTask("失败任务", "", "", 60, "echo failure");
+        for (CountdownTask task : new CountdownTask[] {succeeded, failed}) {
+            assertTrue(tasks.addTask(task));
+            CountdownRun run = new CountdownRun("indicator_" + task.id, task.id, task.command,
+                    task.durationSeconds, 0, executions.currentBootCount());
+            assertTrue(executions.prepare(run));
+            assertNotNull(executions.claim(task.id, run.token));
+        }
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCountdown(scenario);
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertIndicatorColor(grid.findViewWithTag(succeeded.id),
+                        R.color.countdown_execution_indicator_green);
+                assertIndicatorColor(grid.findViewWithTag(failed.id),
+                        R.color.countdown_execution_indicator_green);
+                assertTrue(executions.finish(succeeded.id, "indicator_" + succeeded.id, true, "成功"));
+                assertTrue(executions.finish(failed.id, "indicator_" + failed.id, false, "失败"));
+            });
+            SystemClock.sleep(1200);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                assertIndicatorColor(grid.findViewWithTag(succeeded.id),
+                        R.color.countdown_execution_indicator_green);
+                assertIndicatorColor(grid.findViewWithTag(failed.id),
+                        R.color.countdown_execution_indicator_red);
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                GridLayout grid = activity.findViewById(R.id.task_grid);
+                View succeededCard = grid.findViewWithTag(succeeded.id);
+                View failedCard = grid.findViewWithTag(failed.id);
+                assertIndicatorColor(succeededCard, R.color.countdown_execution_indicator_green);
+                assertIndicatorColor(failedCard, R.color.countdown_execution_indicator_red);
+                for (View card : new View[] {succeededCard, failedCard}) {
+                    card.findViewById(R.id.countdown_reset).performClick();
+                    assertIndicatorColor(card, R.color.countdown_execution_indicator_yellow);
+                }
+            });
+        }
+    }
+
+    private void assertIndicatorColor(View card, int colorResId) {
+        View indicator = card.findViewById(R.id.countdown_execution_indicator);
+        assertNotNull(indicator.getBackgroundTintList());
+        assertEquals(ContextCompat.getColor(card.getContext(), colorResId),
+                indicator.getBackgroundTintList().getDefaultColor());
     }
 
     @Test

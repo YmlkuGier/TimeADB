@@ -8,6 +8,7 @@ import com.ymlku.data.local.CountdownExecutionStore;
 import com.ymlku.scheduler.CountdownTaskScheduler;
 import com.ymlku.shell.TimerCommandType;
 
+import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
@@ -193,9 +194,13 @@ public class CountdownFragment extends Fragment {
             }
             MaterialButton startPause = card.findViewById(R.id.countdown_start_pause);
             startPause.setChecked(state.isRunning());
-            boolean executing = CountdownExecutionStore.RUNNING.equals(executions.status(taskId));
+            String executionStatus = executions.status(taskId);
+            boolean executing = CountdownExecutionStore.RUNNING.equals(executionStatus);
             startPause.setEnabled(!executing);
             card.findViewById(R.id.countdown_reset).setEnabled(!executing);
+            card.findViewById(R.id.countdown_execution_indicator).setBackgroundTintList(
+                    ColorStateList.valueOf(ContextCompat.getColor(requireContext(),
+                            CountdownIndicator.colorResId(state, executionStatus))));
             updateStartPauseDescription(startPause);
             if (state.isRunning()) {
                 running = true;
@@ -203,7 +208,7 @@ public class CountdownFragment extends Fragment {
                 nextUpdateDelay = Math.min(nextUpdateDelay,
                         millisUntilNextSecond == 0 ? 1000 : millisUntilNextSecond);
             }
-            running |= executing || CountdownExecutionStore.WAITING.equals(executions.status(taskId));
+            running |= executing || CountdownExecutionStore.WAITING.equals(executionStatus);
         }
         if (running && getViewLifecycleOwner().getLifecycle().getCurrentState()
                 .isAtLeast(Lifecycle.State.STARTED)) {

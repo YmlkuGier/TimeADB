@@ -32,6 +32,7 @@ import com.google.android.material.card.MaterialCardView;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class CountdownFragment extends Fragment {
     private static final String EXAMPLE_TASK_ID = "demo_countdown_0";
@@ -182,7 +183,7 @@ public class CountdownFragment extends Fragment {
         for (int cardIndex = 0; cardIndex < grid.getChildCount(); cardIndex++) {
             View card = grid.getChildAt(cardIndex);
             String taskId = (String) card.getTag();
-            CountdownState state = tasks.loadState(displayedTasks.get(taskId));
+            CountdownState state = tasks.loadState(Objects.requireNonNull(displayedTasks.get(taskId)));
             if (getViewLifecycleOwner().getLifecycle().getCurrentState()
                     .isAtLeast(Lifecycle.State.RESUMED)) {
                 new CountdownTaskScheduler(requireContext()).dispatchIfDue(taskId);
@@ -285,7 +286,7 @@ public class CountdownFragment extends Fragment {
     private void updateStartPauseDescription(MaterialButton button) {
         String description = getString(button.isChecked()
                 ? R.string.countdown_pause : R.string.countdown_start);
-        if (!description.equals(button.getContentDescription())) {
+        if (!description.contentEquals(button.getContentDescription())) {
             button.setContentDescription(description);
             button.setTooltipText(description);
         }

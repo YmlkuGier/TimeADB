@@ -102,7 +102,9 @@ public final class CountdownExecutionStore {
             if (!transition(taskId, token, WAITING, RUNNING, "")) {
                 return null;
             }
-            tasks.saveState(taskId, new CountdownState(task.durationSeconds, 0, -1, currentBootCount()));
+            if (task != null) {
+                tasks.saveState(taskId, new CountdownState(task.durationSeconds, 0, -1, currentBootCount()));
+            }
             return task;
         }
     }

@@ -16,82 +16,17 @@
 
         <include layout="@layout/task_details_fields" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/task_duration_select"
+            style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:minHeight="56dp"
+            android:gravity="start|center_vertical"
+            android:fontFeatureSettings="tnum"
             android:text="@string/countdown_duration"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurface" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <com.google.android.material.textview.MaterialTextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:labelFor="@+id/task_hours_picker"
-                android:text="@string/countdown_hours"
-                android:textAppearance="?attr/textAppearanceLabelMedium"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <com.google.android.material.textview.MaterialTextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:labelFor="@+id/task_minutes_picker"
-                android:text="@string/countdown_minutes"
-                android:textAppearance="?attr/textAppearanceLabelMedium"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-            <com.google.android.material.textview.MaterialTextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:labelFor="@+id/task_seconds_picker"
-                android:text="@string/countdown_seconds"
-                android:textAppearance="?attr/textAppearanceLabelMedium"
-                android:textColor="?attr/colorOnSurfaceVariant" />
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:baselineAligned="false"
-            android:orientation="horizontal">
-
-            <NumberPicker
-                android:id="@id/task_hours_picker"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:descendantFocusability="blocksDescendants" />
-
-            <NumberPicker
-                android:id="@id/task_minutes_picker"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:descendantFocusability="blocksDescendants" />
-
-            <NumberPicker
-                android:id="@id/task_seconds_picker"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:descendantFocusability="blocksDescendants" />
-
-        </LinearLayout>
+            app:icon="@drawable/ic_timer" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/task_duration_error"

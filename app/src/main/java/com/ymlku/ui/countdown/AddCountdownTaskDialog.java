@@ -11,7 +11,6 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.NumberPicker;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -29,9 +28,12 @@ public class AddCountdownTaskDialog extends DialogFragment {
     static final String TAG = "add_countdown_task";
     static final String RESULT_KEY = "countdown_task_added";
     static final String UPDATE_RESULT_KEY = "countdown_task_updated";
+    static final String DURATION_PICKER_TAG = "countdown_duration_picker";
     private static final String DURATION_SECONDS = "duration_seconds";
     private static final String EDIT_TASK = "edit_task";
     private CountdownTask editingTask;
+    private View formView;
+    private long durationSeconds;
     private SharedPreferences executionPreferences;
     private final SharedPreferences.OnSharedPreferenceChangeListener executionListener =
             (preferences, key) -> updateExecutionOutput();
@@ -48,6 +50,7 @@ public class AddCountdownTaskDialog extends DialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         FrameLayout container = new FrameLayout(requireContext());
+        formView = container;
         getLayoutInflater().inflate(R.layout.dialog_add_countdown_task, container, true);
         Bundle arguments = getArguments();
         Bundle editTask = arguments == null ? null : arguments.getBundle(EDIT_TASK);
@@ -58,19 +61,19 @@ public class AddCountdownTaskDialog extends DialogFragment {
             ((TextView) container.findViewById(R.id.task_notes_input)).setText(editingTask.notes);
             ((TextView) container.findViewById(R.id.task_command_input)).setText(editingTask.command);
         }
-        long duration = editingTask == null ? 0 : editingTask.durationSeconds;
+        durationSeconds = editingTask == null ? 0 : editingTask.durationSeconds;
         if (savedInstanceState != null) {
-            duration = savedInstanceState.getLong(DURATION_SECONDS, duration);
+            durationSeconds = savedInstanceState.getLong(DURATION_SECONDS, durationSeconds);
         }
-        View error = container.findViewById(R.id.task_duration_error);
-        NumberPicker.OnValueChangeListener clearError = (picker, previous, current) ->
-                error.setVisibility(View.GONE);
-        configurePicker(container.findViewById(R.id.task_hours_picker),
-                99, (int) (duration / 3600), false, clearError);
-        configurePicker(container.findViewById(R.id.task_minutes_picker),
-                59, (int) (duration / 60 % 60), true, clearError);
-        configurePicker(container.findViewById(R.id.task_seconds_picker),
-                59, (int) (duration % 60), true, clearError);
+        updateDuration();
+        container.findViewById(R.id.task_duration_select)
+                .setOnClickListener(button -> showDurationPicker());
+        getChildFragmentManager().setFragmentResultListener(CountdownDurationPickerDialog.RESULT_KEY,
+                this, (key, result) -> {
+                    durationSeconds = result.getLong(CountdownDurationPickerDialog.DURATION_SECONDS);
+                    updateDuration();
+                    formView.findViewById(R.id.task_duration_error).setVisibility(View.GONE);
+                });
         return new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(editingTask == null ? R.string.add_countdown_task : R.string.edit_countdown_task)
                 .setView(container)
@@ -79,30 +82,23 @@ public class AddCountdownTaskDialog extends DialogFragment {
                 .create();
     }
 
-    private void configurePicker(NumberPicker picker, int maximum, int value, boolean wrap,
-            NumberPicker.OnValueChangeListener listener) {
-        picker.setSaveFromParentEnabled(false);
-        picker.setMinValue(0);
-        picker.setMaxValue(maximum);
-        picker.setWrapSelectorWheel(wrap);
-        picker.setFormatter(number -> number < 10 ? "0" + number : Integer.toString(number));
-        picker.setValue(value);
-        picker.setOnValueChangedListener(listener);
+    private void showDurationPicker() {
+        if (getChildFragmentManager().findFragmentByTag(DURATION_PICKER_TAG) != null) {
+            return;
+        }
+        CountdownDurationPickerDialog.forDuration(durationSeconds)
+                .show(getChildFragmentManager(), DURATION_PICKER_TAG);
     }
 
-    private long selectedDuration(Dialog dialog) {
-        NumberPicker hours = dialog.findViewById(R.id.task_hours_picker);
-        NumberPicker minutes = dialog.findViewById(R.id.task_minutes_picker);
-        NumberPicker seconds = dialog.findViewById(R.id.task_seconds_picker);
-        return CountdownTask.durationSeconds(hours.getValue(), minutes.getValue(), seconds.getValue());
+    private void updateDuration() {
+        ((TextView) formView.findViewById(R.id.task_duration_select)).setText(
+                getString(R.string.countdown_duration_value, CountdownTask.formatDuration(durationSeconds)));
     }
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (getDialog() != null) {
-            outState.putLong(DURATION_SECONDS, selectedDuration(requireDialog()));
-        }
+        outState.putLong(DURATION_SECONDS, durationSeconds);
     }
 
     @Override
@@ -140,6 +136,12 @@ public class AddCountdownTaskDialog extends DialogFragment {
         super.onStop();
     }
 
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        formView = null;
+    }
+
     private void submitTask(AlertDialog dialog) {
         String title = readText(dialog, R.id.task_title_input).trim();
         String command = readText(dialog, R.id.task_command_input);
@@ -150,7 +152,6 @@ public class AddCountdownTaskDialog extends DialogFragment {
                 ? getString(R.string.task_command_required) : null);
 
         View durationError = dialog.findViewById(R.id.task_duration_error);
-        long durationSeconds = selectedDuration(dialog);
         Objects.requireNonNull(durationError).setVisibility(durationSeconds == 0 ? View.VISIBLE : View.GONE);
         if (durationSeconds == 0 || title.isEmpty() || command.trim().isEmpty()) {
             return;

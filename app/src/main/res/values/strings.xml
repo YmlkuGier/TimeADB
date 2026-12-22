@@ -12,6 +12,7 @@
     <string name="add_timer_task">添加定时任务</string>
     <string name="add_countdown_task">添加倒计时任务</string>
     <string name="countdown_duration">倒计时时间</string>
+    <string name="countdown_duration_value">倒计时时间：%1$s</string>
     <string name="countdown_hours">时</string>
     <string name="countdown_minutes">分</string>
     <string name="countdown_seconds">秒</string>

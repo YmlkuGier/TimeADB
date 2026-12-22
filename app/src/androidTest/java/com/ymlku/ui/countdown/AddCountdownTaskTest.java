@@ -74,20 +74,31 @@ public class AddCountdownTaskTest {
                 assertTrue(dialog.findViewById(R.id.task_duration_error).isShown());
                 assertTrue(new CountdownTaskStore(activity).loadTasks().isEmpty());
 
-                NumberPicker hours = dialog.findViewById(R.id.task_hours_picker);
+                assertNull(currentForm(activity).getChildFragmentManager()
+                        .findFragmentByTag(AddCountdownTaskDialog.DURATION_PICKER_TAG));
+                assertNull(dialog.findViewById(R.id.task_hours_picker));
+                AlertDialog picker = openDurationDialog(activity);
+                NumberPicker hours = picker.findViewById(R.id.task_hours_picker);
                 hours.setValue(100);
                 assertEquals(99, hours.getValue());
                 hours.setValue(25);
-                ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).setValue(5);
-                ((NumberPicker) dialog.findViewById(R.id.task_seconds_picker)).setValue(9);
+                ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).setValue(5);
+                ((NumberPicker) picker.findViewById(R.id.task_seconds_picker)).setValue(9);
             });
             scenario.recreate();
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 AlertDialog dialog = currentDialog(activity);
-                assertEquals(25, ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).getValue());
-                assertEquals(5, ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).getValue());
-                assertEquals(9, ((NumberPicker) dialog.findViewById(R.id.task_seconds_picker)).getValue());
+                AlertDialog picker = currentDurationDialog(activity);
+                assertEquals(25, ((NumberPicker) picker.findViewById(R.id.task_hours_picker)).getValue());
+                assertEquals(5, ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).getValue());
+                assertEquals(9, ((NumberPicker) picker.findViewById(R.id.task_seconds_picker)).getValue());
+                assertEquals(activity.getString(R.string.countdown_duration_value, "00:00:00"),
+                        text(dialog, R.id.task_duration_select));
+                confirmDuration(picker);
+                assertEquals(activity.getString(R.string.countdown_duration_value, "25:05:09"),
+                        text(dialog, R.id.task_duration_select));
+                assertEquals(View.GONE, dialog.findViewById(R.id.task_duration_error).getVisibility());
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 assertEquals(activity.getString(R.string.countdown_task_summary_with_examples, 2, 1),
                         ((TextView) activity.findViewById(R.id.task_summary)).getText().toString());
@@ -112,11 +123,35 @@ public class AddCountdownTaskTest {
         }
     }
 
-    private AlertDialog currentDialog(MainActivity activity) {
+    private AddCountdownTaskDialog currentForm(MainActivity activity) {
         Fragment page = activity.getSupportFragmentManager().findFragmentById(R.id.page_container);
-        AddCountdownTaskDialog form = (AddCountdownTaskDialog) page.getChildFragmentManager()
+        return (AddCountdownTaskDialog) page.getChildFragmentManager()
                 .findFragmentByTag(AddCountdownTaskDialog.TAG);
-        return (AlertDialog) form.requireDialog();
+    }
+
+    private AlertDialog currentDialog(MainActivity activity) {
+        return (AlertDialog) currentForm(activity).requireDialog();
+    }
+
+    private AlertDialog currentDurationDialog(MainActivity activity) {
+        CountdownDurationPickerDialog picker = (CountdownDurationPickerDialog) currentForm(activity)
+                .getChildFragmentManager()
+                .findFragmentByTag(AddCountdownTaskDialog.DURATION_PICKER_TAG);
+        return (AlertDialog) picker.requireDialog();
+    }
+
+    private AlertDialog openDurationDialog(MainActivity activity) {
+        assertTrue(currentDialog(activity).findViewById(R.id.task_duration_select).performClick());
+        currentForm(activity).getChildFragmentManager().executePendingTransactions();
+        return currentDurationDialog(activity);
+    }
+
+    private void confirmDuration(AlertDialog picker) {
+        picker.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+    }
+
+    private void cancelDuration(AlertDialog picker) {
+        picker.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
     }
 
     @Test
@@ -140,14 +175,18 @@ public class AddCountdownTaskTest {
                 assertEquals(original.subtitle, text(dialog, R.id.task_subtitle_input));
                 assertEquals(original.notes, text(dialog, R.id.task_notes_input));
                 assertEquals(original.command, text(dialog, R.id.task_command_input));
-                assertEquals(25, ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).getValue());
-                assertEquals(5, ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).getValue());
-                assertEquals(9, ((NumberPicker) dialog.findViewById(R.id.task_seconds_picker)).getValue());
+                assertEquals(activity.getString(R.string.countdown_duration_value, "25:05:09"),
+                        text(dialog, R.id.task_duration_select));
                 ((TextView) dialog.findViewById(R.id.task_title_input)).setText("修改任务");
                 ((TextView) dialog.findViewById(R.id.task_subtitle_input)).setText("");
                 ((TextView) dialog.findViewById(R.id.task_notes_input)).setText("修改备注");
                 ((TextView) dialog.findViewById(R.id.task_command_input)).setText(command);
-                ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).setValue(99);
+                AlertDialog picker = openDurationDialog(activity);
+                assertEquals(25, ((NumberPicker) picker.findViewById(R.id.task_hours_picker)).getValue());
+                assertEquals(5, ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).getValue());
+                assertEquals(9, ((NumberPicker) picker.findViewById(R.id.task_seconds_picker)).getValue());
+                ((NumberPicker) picker.findViewById(R.id.task_hours_picker)).setValue(99);
+                confirmDuration(picker);
             });
             scenario.recreate();
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -157,7 +196,8 @@ public class AddCountdownTaskTest {
                 assertEquals("", text(dialog, R.id.task_subtitle_input));
                 assertEquals("修改备注", text(dialog, R.id.task_notes_input));
                 assertEquals(command, text(dialog, R.id.task_command_input));
-                assertEquals(99, ((NumberPicker) dialog.findViewById(R.id.task_hours_picker)).getValue());
+                assertEquals(activity.getString(R.string.countdown_duration_value, "99:05:09"),
+                        text(dialog, R.id.task_duration_select));
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 List<CountdownTask> tasks = new CountdownTaskStore(activity).loadTasks();
                 assertEquals(2, tasks.size());
@@ -192,12 +232,12 @@ public class AddCountdownTaskTest {
                 AlertDialog dialog = currentDialog(activity);
                 ((TextView) dialog.findViewById(R.id.task_title_input)).setText("");
                 ((TextView) dialog.findViewById(R.id.task_command_input)).setText("");
-                ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).setValue(0);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 assertTrue(dialog.isShowing());
                 assertNotNull(((TextInputLayout) dialog.findViewById(R.id.task_title_layout)).getError());
                 assertNotNull(((TextInputLayout) dialog.findViewById(R.id.task_command_layout)).getError());
-                assertEquals(View.VISIBLE, dialog.findViewById(R.id.task_duration_error).getVisibility());
+                assertEquals(activity.getString(R.string.countdown_duration_value, "00:01:00"),
+                        text(dialog, R.id.task_duration_select));
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
                 CountdownTask saved = new CountdownTaskStore(activity).loadTasks().get(0);
                 assertEquals(original.id, saved.id);
@@ -205,6 +245,79 @@ public class AddCountdownTaskTest {
                 assertEquals(original.command, saved.command);
                 assertEquals(original.durationSeconds, saved.durationSeconds);
             });
+        }
+    }
+
+    @Test
+    public void durationPickerCancelAndBackKeepDurationAndOneSecondCanBeConfirmed() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTask original = new CountdownTask("时长选择", "", "", 60, "echo original");
+        CountdownTaskStore tasks = new CountdownTaskStore(context);
+        assertTrue(tasks.addTask(original));
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openCard(scenario, 0);
+            scenario.onActivity(activity -> {
+                AlertDialog dialog = currentDialog(activity);
+                AlertDialog picker = openDurationDialog(activity);
+                ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).setValue(2);
+                cancelDuration(picker);
+                assertEquals(activity.getString(R.string.countdown_duration_value, "00:01:00"),
+                        text(dialog, R.id.task_duration_select));
+                currentForm(activity).getChildFragmentManager().executePendingTransactions();
+                picker = openDurationDialog(activity);
+                assertEquals(1, ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).getValue());
+                ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).setValue(3);
+                picker.cancel();
+                currentForm(activity).getChildFragmentManager().executePendingTransactions();
+                picker = openDurationDialog(activity);
+                assertEquals(1, ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).getValue());
+                ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).setValue(0);
+                confirmDuration(picker);
+                assertTrue(picker.isShowing());
+                assertEquals(View.VISIBLE, picker.findViewById(R.id.task_duration_error).getVisibility());
+                assertEquals(activity.getString(R.string.countdown_duration_value, "00:01:00"),
+                        text(dialog, R.id.task_duration_select));
+                assertEquals(original.durationSeconds, tasks.findTask(original.id).durationSeconds);
+                ((NumberPicker) picker.findViewById(R.id.task_seconds_picker)).setValue(1);
+                confirmDuration(picker);
+                assertEquals(activity.getString(R.string.countdown_duration_value, "00:00:01"),
+                        text(dialog, R.id.task_duration_select));
+                assertEquals(View.GONE, dialog.findViewById(R.id.task_duration_error).getVisibility());
+                assertEquals(original.durationSeconds, tasks.loadTasks().get(0).durationSeconds);
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                assertEquals(original.durationSeconds, tasks.loadTasks().get(0).durationSeconds);
+            });
+        }
+    }
+
+    @Test
+    public void existingHoursAndSecondsArePreservedWhenPickerIsCancelled() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        CountdownTaskStore tasks = new CountdownTaskStore(context);
+        for (long duration : new long[] {359999, 61}) {
+            CountdownTask original = new CountdownTask("旧时长任务", "", "", duration, "echo original");
+            assertTrue(tasks.addTask(original));
+            try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                openCard(scenario, 0);
+                scenario.onActivity(activity -> {
+                    AlertDialog dialog = currentDialog(activity);
+                    assertEquals(activity.getString(R.string.countdown_duration_value,
+                            original.formattedDuration()), text(dialog, R.id.task_duration_select));
+                    AlertDialog picker = openDurationDialog(activity);
+                    assertEquals((int) (duration / 3600),
+                            ((NumberPicker) picker.findViewById(R.id.task_hours_picker)).getValue());
+                    assertEquals((int) (duration / 60 % 60),
+                            ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).getValue());
+                    assertEquals((int) (duration % 60),
+                            ((NumberPicker) picker.findViewById(R.id.task_seconds_picker)).getValue());
+                    cancelDuration(picker);
+                    assertEquals(activity.getString(R.string.countdown_duration_value,
+                            original.formattedDuration()), text(dialog, R.id.task_duration_select));
+                    ((TextView) dialog.findViewById(R.id.task_title_input)).setText("仅修改标题");
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertEquals(duration, tasks.findTask(original.id).durationSeconds);
+                });
+            }
         }
     }
 
@@ -630,7 +743,9 @@ public class AddCountdownTaskTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 AlertDialog dialog = currentDialog(activity);
-                ((NumberPicker) dialog.findViewById(R.id.task_minutes_picker)).setValue(2);
+                AlertDialog picker = openDurationDialog(activity);
+                ((NumberPicker) picker.findViewById(R.id.task_minutes_picker)).setValue(2);
+                confirmDuration(picker);
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
                 View card = ((GridLayout) activity.findViewById(R.id.task_grid)).getChildAt(0);
                 assertEquals("00:02:00", ((TextView) card.findViewById(R.id.task_duration))

@@ -46,6 +46,9 @@
     <string name="execution_result">%1$s\n%2$s</string>
     <string name="execution_notification_title">正在执行定时任务</string>
     <string name="execution_notification_text">正在执行设备命令</string>
+    <string name="task_trigger_channel">任务触发提醒</string>
+    <string name="timer_trigger_notification_title">定时任务已触发</string>
+    <string name="countdown_trigger_notification_title">倒计时已结束</string>
     <string name="execution_waiting">等待执行</string>
     <string name="execution_need_permission">等待精确定时授权</string>
     <string name="execution_running">执行中</string>
@@ -74,9 +77,9 @@
     <string name="exact_alarm_needs_permission">请允许闹钟和提醒，任务才能按时触发</string>
     <string name="authorize_exact_alarm">设置闹钟和提醒权限</string>
     <string name="exact_alarm_unavailable">当前系统未提供闹钟权限设置入口</string>
-    <string name="notifications_authorized">执行通知：已允许</string>
-    <string name="notifications_optional">可选：允许通知以查看后台执行提示</string>
-    <string name="authorize_notifications">允许执行通知</string>
+    <string name="notifications_authorized">任务通知：已允许</string>
+    <string name="notifications_optional">允许通知后，任务触发时会弹出提醒</string>
+    <string name="authorize_notifications">允许任务通知</string>
     <string name="execution_help">支持普通设备 Shell 命令、多条命令、变量、循环、条件、管道和重定向，也可在脚本中使用多条 adb shell &lt;命令&gt;。自定义脚本通过 Shizuku 执行；脚本中的 adb 仅支持 adb shell，不支持电脑端 adb install、push、devices 或设备选择参数。\n\n每个任务只执行一次，最长执行 30 秒（包含等待 Root 授权）。未授权、拒绝授权或超时会记录失败，不自动重试。修改命令或执行时间后可重新调度。重启后恢复未来任务，已错过的任务不会补执行；使用 ADB 或自定义命令时需重新启动 Shizuku。系统强行停止应用后需重新打开。</string>
     <string name="task_title_required">请输入任务标题</string>
     <string name="task_date_required">请选择执行日期</string>

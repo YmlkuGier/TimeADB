@@ -91,6 +91,7 @@ public class TimerExecutionService extends Service {
             if (!executions.claim(task)) {
                 return;
             }
+            TaskTriggerNotifier.showTimer(this, task);
             try {
                 Bundle result = TimerCommandType.fromCommand(task.command) == TimerCommandType.ROOT_SHELL
                         ? new RootShellClient().execute(task.command)

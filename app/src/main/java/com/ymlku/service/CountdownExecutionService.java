@@ -88,6 +88,7 @@ public final class CountdownExecutionService extends Service {
         if (task == null) {
             return;
         }
+        TaskTriggerNotifier.showCountdown(this, task);
         try {
             Bundle result = TimerCommandType.fromCommand(task.command) == TimerCommandType.ROOT_SHELL
                     ? new RootShellClient().execute(task.command)

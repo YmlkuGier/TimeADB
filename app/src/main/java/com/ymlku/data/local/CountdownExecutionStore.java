@@ -143,6 +143,26 @@ public final class CountdownExecutionStore {
         }
     }
 
+    public int activeTaskCount() {
+        synchronized (CountdownTaskStore.LOCK) {
+            int count = 0;
+            int bootCount = currentBootCount();
+            for (CountdownTask task : new CountdownTaskStore(context).loadTasks()) {
+                CountdownRun run = loadRun(task.id);
+                JSONObject record = record(task.id);
+                if (run == null || !run.matches(task, bootCount) || record == null) {
+                    continue;
+                }
+                String status = record.optString("status");
+                if (WAITING.equals(status)
+                        || (RUNNING.equals(status) && SESSION.equals(record.optString("session")))) {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+
     public int label(String taskId) {
         switch (status(taskId)) {
             case WAITING: return R.string.countdown_execution_waiting;

@@ -2,6 +2,7 @@ package com.ymlku.ui.settings;
 
 import com.ymlku.R;
 import com.ymlku.scheduler.TimerTaskScheduler;
+import com.ymlku.service.ActiveTaskNotifier;
 import com.ymlku.shell.RootShellClient;
 import com.ymlku.shell.ShizukuShellClient;
 
@@ -128,6 +129,7 @@ public class SettingsFragment extends Fragment {
                 == PackageManager.PERMISSION_GRANTED;
         ((TextView) view.findViewById(R.id.notification_status)).setText(notifications
                 ? R.string.notifications_authorized : R.string.notifications_optional);
+        ActiveTaskNotifier.refresh(requireContext());
     }
 
     private void showMessage(int message) {

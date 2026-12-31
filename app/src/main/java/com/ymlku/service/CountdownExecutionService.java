@@ -65,6 +65,7 @@ public final class CountdownExecutionService extends Service {
                 main.post(() -> {
                     pendingTasks--;
                     if (pendingTasks == 0) {
+                        ActiveTaskNotifier.refresh(this);
                         stopForeground(STOP_FOREGROUND_REMOVE);
                         stopSelf();
                     }

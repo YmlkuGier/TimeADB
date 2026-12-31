@@ -109,6 +109,22 @@ public final class TaskExecutionStore {
         }
     }
 
+    public int activeTaskCount() {
+        synchronized (TimerTaskStore.LOCK) {
+            int count = 0;
+            for (TimerTask task : new TimerTaskStore(context).loadTasks()) {
+                if (!TimerTaskScheduler.supports(task)) {
+                    continue;
+                }
+                String status = status(task);
+                if (WAITING.equals(status) || (RUNNING.equals(status) && !wasInterrupted(task))) {
+                    count++;
+                }
+            }
+            return count;
+        }
+    }
+
     public boolean isCurrent(TimerTask task) {
         for (TimerTask saved : new TimerTaskStore(context).loadTasks()) {
             if (saved.id.equals(task.id)) {
